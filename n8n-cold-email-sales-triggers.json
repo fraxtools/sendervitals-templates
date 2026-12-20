@@ -1,0 +1,649 @@
+{
+  "name": "Cold Email Lead Enrichment: Bulk SPF, DMARC & SSL Audit (Google Sheets + Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Cold Email Lead Enrichment: Bulk SPF, DMARC & SSL Audit\n\nBuilt for cold email agencies, RevOps teams, and email security consultants. Audit prospect domains in Google Sheets using the [SenderVitals](https://apify.com/frax-tools/sendervitals) Apify Actor (SPF, DMARC, MX/provider, TLS expiry, and security headers summarized into `Score`, `Outreach Priority`, `Primary Hook`, and `Sales Triggers`).\n\n### How it works\n1. Reads the `Domain` column (domains, URLs, or emails), normalizes and deduplicates values, and skips invalid entries at $0 cost.\n2. Runs SenderVitals asynchronously per batch with 60 s long-polling (no 300 s sync timeout, 1 h max per run).\n3. Fetches flat outreach fields and updates the original rows without creating duplicates.\n\n### Set up steps\n1. **Apify credential:** create an *HTTP Header Auth* credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (**include the space after `Bearer`**). Select it in all 3 Apify HTTP nodes: **Start SenderVitals Run**, **Poll Run Status**, and **Get Audit Results**.\n2. **Google Sheets:** connect your account and select the same spreadsheet and tab in **Read Prospect Domains** and **Update Prospect Sheet**.\n3. **Row 1 headers (copy-paste as CSV):**\n`Domain,Status,Score,Outreach Priority,Primary Hook,Sales Triggers,Email Provider,DMARC,SPF,TLS Valid,TLS Days Left,Last Audited`\n4. Click **Run Manually** to test. Apify's $5 free monthly credit covers ~830 domains (no card required); check the Actor page for current pay-per-event rates.\n\n### Customization\n- In **Config**, switch `updateMode` from `all` to `qualified_only` to update only `high`/`medium` prospects (plus `skipped_invalid` rows).\n- Switch `profile` to `email_only` for faster DNS-only audits, adjust `batchSize`/`concurrency`, or enable **Weekly Schedule (optional)**.",
+        "height": 880,
+        "width": 620
+      },
+      "id": "1203d079-2f85-5f64-ac3f-8327abcd645d",
+      "name": "Sticky Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Trigger & Config\nRun manually or enable **Weekly Schedule** (Monday 07:00, instance time zone).\nSet `updateMode` (`all` or `qualified_only`), `batchSize`, `profile` (`full` / `email_only`), and `concurrency`. Watch your Apify plan concurrency when running multiple batches.",
+        "height": 220,
+        "width": 400,
+        "color": 7
+      },
+      "id": "ab1fa733-3225-5c75-92b0-4685db8171c7",
+      "name": "Sticky Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Read & Batch Domains\nReads `Domain` (domains, URLs, or emails; best with 1 row per unique domain).\nNormalizes and deduplicates inputs. Invalid entries are never sent or charged and are marked `skipped_invalid`.",
+        "height": 220,
+        "width": 400,
+        "color": 7
+      },
+      "id": "04b71f32-6307-51e5-8f5b-c95511da8c61",
+      "name": "Sticky Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Audit with SenderVitals (Async)\nStarts one async Apify run per batch (never retried to avoid duplicate runs) and long-polls up to 1 h. Failed runs stop with a link to the Apify log. **Get Audit Results** fetches only the flat v1.0.4 fields.",
+        "height": 220,
+        "width": 1040,
+        "color": 7
+      },
+      "id": "10b766ba-44b9-54d8-86ad-241c5959785b",
+      "name": "Sticky Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Update Prospect Sheet\nMatches rows on the original `Domain` cell so no duplicate rows are added. Default `all` writes every audited row; `qualified_only` writes `high`, `medium`, and `skipped_invalid` rows. Use **Primary Hook** in your CRM or sequencer.",
+        "height": 220,
+        "width": 620,
+        "color": 7
+      },
+      "id": "7fdde455-05fd-526a-b746-f742439a5cb7",
+      "name": "Sticky Step 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1960,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9739ede8-33f1-568f-a531-d20df5f56157",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "6633ac98-94f1-586e-bcf2-9597bf674cf7",
+      "name": "Weekly Schedule (optional)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        680
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6205bc2e-1587-5811-bb5b-48cda9b6eb46",
+              "name": "updateMode",
+              "value": "all",
+              "type": "string"
+            },
+            {
+              "id": "f8d2c4ac-c1f0-52a2-b9b6-fdd31581dd02",
+              "name": "batchSize",
+              "value": 1000,
+              "type": "number"
+            },
+            {
+              "id": "a05029d9-7178-5c1a-8100-7c14631fd316",
+              "name": "profile",
+              "value": "full",
+              "type": "string"
+            },
+            {
+              "id": "f3a8a6dc-ad07-519f-9883-1670bac5830d",
+              "name": "concurrency",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4f8775d-6b4a-53f5-afc8-8ee564333a7f",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "options": {}
+      },
+      "id": "0141823f-5a23-57f0-a09a-3722214f86a0",
+      "name": "Read Prospect Domains",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same normalization as the SenderVitals Actor: lowercase host, no scheme/path/port,\n// email -> domain, leading \"www.\" removed (except bare 2-label ccTLDs like www.co.uk).\nfunction normalize(raw) {\n  let s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();\n  if (!s) return null;\n  if (s.includes('@') && !s.includes('/')) s = s.split('@').pop();\n  let host = null;\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//.test(s) ? s : 'http://' + s).hostname;\n    } catch (e) {\n      host = null;\n    }\n  }\n  if (!host) {\n    host = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, '').split(/[\\/?#]/)[0];\n    host = host.split('@').pop().replace(/:\\d+$/, '');\n  }\n  host = host.replace(/\\.$/, '');\n  if (host.startsWith('www.')) {\n    const rest = host.slice(4);\n    if (rest.includes('.') && !/^(co|com|net|org|gov|edu|ac)\\.[a-z]{2}$/.test(rest)) host = rest;\n  }\n  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(xn--[a-z0-9-]{2,59}|[a-z]{2,63})$/;\n  return valid.test(host) ? host : null;\n}\n\nconst cfg = $('Config').first().json;\nconst batchSize = Math.min(Math.max(parseInt(cfg.batchSize, 10) || 1000, 1), 10000);\n\n// rowsByDomain keeps the exact original cell values, so results can be written back\n// to the same rows even when the sheet holds URLs or email addresses.\nconst rowsByDomain = {};\nconst skipped = [];\nfor (const item of $input.all()) {\n  const raw = item.json.Domain ?? item.json.domain;\n  if (raw === undefined || raw === null || String(raw).trim() === '') continue;\n  const domain = normalize(raw);\n  if (!domain) {\n    if (!skipped.includes(raw)) skipped.push(raw);\n    continue;\n  }\n  if (!rowsByDomain[domain]) rowsByDomain[domain] = [];\n  if (!rowsByDomain[domain].includes(raw)) rowsByDomain[domain].push(raw);\n}\n\nconst domains = Object.keys(rowsByDomain);\nif (domains.length === 0 && skipped.length === 0) {\n  throw new Error('No values found in the \"Domain\" column. Check the sheet headers (row 1).');\n}\n\nconst batchCount = Math.max(Math.ceil(domains.length / batchSize), 1);\nconst batches = [];\nfor (let i = 0; i < batchCount; i++) {\n  const chunk = domains.slice(i * batchSize, (i + 1) * batchSize);\n  const map = {};\n  for (const d of chunk) map[d] = rowsByDomain[d];\n  batches.push({\n    json: {\n      batchIndex: i + 1,\n      batchCount,\n      domains: chunk,\n      rowsByDomain: map,\n      skipped: i === 0 ? skipped : [],\n    },\n  });\n}\n\n// Only invalid entries: nothing to send to Apify, they are written back by the last step.\nreturn batches.filter((b) => b.json.domains.length > 0 || b.json.skipped.length > 0);"
+      },
+      "id": "e4f911bb-37b6-5de8-96bf-99fc0729fc19",
+      "name": "Build Domain Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "af6d9ec1-b4a5-543e-9669-0ed5bffaabd3",
+              "leftValue": "={{ $json.domains.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "38280cfe-d267-57b1-bed7-651ac469b834",
+      "name": "Has Domains to Audit?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/frax-tools~sendervitals/runs?waitForFinish=60&timeout=3600&memory=256",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, profile: $('Config').first().json.profile, includeAiFiles: false, concurrency: $('Config').first().json.concurrency, includeRdap: false, maxDomains: Math.max($json.domains.length, 1) }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "56f9f835-95f6-57d8-8df0-e9a2fde00938",
+      "name": "Start SenderVitals Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        480
+      ],
+      "notes": "Async run, no 300 s sync limit. Never retried, to avoid duplicate runs."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f3855b4d-28df-502e-bec3-f8febfe61eba",
+              "leftValue": "={{ ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9829896c-990c-506d-a889-8157ace8b598",
+      "name": "Run Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "3509db38-72c2-5f0d-847f-4859a05e8b1e",
+      "name": "Poll Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        720
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notesInFlow": true,
+      "notes": "Long-polls up to 60 s per call until the run ends."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b2080395-ddeb-589b-bfe9-7dbe39026663",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "71a50d1f-7cf0-5b82-bb48-845c6a0411d7",
+      "name": "Run Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=SenderVitals run {{ $json.data.id }} ended with status {{ $json.data.status }}. Log: https://console.apify.com/actors/runs/{{ $json.data.id }}"
+      },
+      "id": "664509ef-29a3-5436-8fc0-a92cd1c3c473",
+      "name": "Stop on Failed Run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.data.defaultDatasetId }}/items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "fields",
+              "value": "input,domain,status,overallScore,outreachPriority,primaryHook,salesTriggersText,emailProvider,dmarcPolicy,spfStatus,tlsValid,tlsDaysRemaining"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "bdad5588-e210-53d7-8bf8-3fe768ce64bd",
+      "name": "Get Audit Results",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same normalization as the SenderVitals Actor: lowercase host, no scheme/path/port,\n// email -> domain, leading \"www.\" removed (except bare 2-label ccTLDs like www.co.uk).\nfunction normalize(raw) {\n  let s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();\n  if (!s) return null;\n  if (s.includes('@') && !s.includes('/')) s = s.split('@').pop();\n  let host = null;\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//.test(s) ? s : 'http://' + s).hostname;\n    } catch (e) {\n      host = null;\n    }\n  }\n  if (!host) {\n    host = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, '').split(/[\\/?#]/)[0];\n    host = host.split('@').pop().replace(/:\\d+$/, '');\n  }\n  host = host.replace(/\\.$/, '');\n  if (host.startsWith('www.')) {\n    const rest = host.slice(4);\n    if (rest.includes('.') && !/^(co|com|net|org|gov|edu|ac)\\.[a-z]{2}$/.test(rest)) host = rest;\n  }\n  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(xn--[a-z0-9-]{2,59}|[a-z]{2,63})$/;\n  return valid.test(host) ? host : null;\n}\n\nconst rowsByDomain = {};\nconst skipped = [];\nfor (const batch of $('Build Domain Batches').all()) {\n  Object.assign(rowsByDomain, batch.json.rowsByDomain || {});\n  if (Array.isArray(batch.json.skipped)) skipped.push(...batch.json.skipped);\n}\n\nconst now = new Date().toISOString();\nconst cell = (v) => (v === null || v === undefined ? '' : v);\nconst out = [];\nconst seen = new Set();\n\nfor (const { json: r } of $input.all()) {\n  let domain = r.domain && rowsByDomain[r.domain] ? r.domain : normalize(r.input);\n  if (!domain || !rowsByDomain[domain] || seen.has(domain)) continue;\n  seen.add(domain);\n  for (const raw of rowsByDomain[domain]) {\n    out.push({\n      json: {\n        'Domain': raw,\n        'Status': cell(r.status),\n        'Score': cell(r.overallScore),\n        'Outreach Priority': cell(r.outreachPriority),\n        'Primary Hook': cell(r.primaryHook),\n        'Sales Triggers': cell(r.salesTriggersText),\n        'Email Provider': cell(r.emailProvider),\n        'DMARC': cell(r.dmarcPolicy),\n        'SPF': cell(r.spfStatus),\n        'TLS Valid': r.tlsValid === null || r.tlsValid === undefined ? '' : (r.tlsValid ? 'TRUE' : 'FALSE'),\n        'TLS Days Left': cell(r.tlsDaysRemaining),\n        'Last Audited': now,\n      },\n    });\n  }\n}\n\n// Entries that are not valid domains were never sent to Apify (never charged).\n// Written once only, even if batches finish at different times.\nfor (const raw of ($runIndex === 0 ? skipped : [])) {\n  out.push({\n    json: {\n      'Domain': raw,\n      'Status': 'skipped_invalid',\n      'Score': '',\n      'Outreach Priority': '',\n      'Primary Hook': '',\n      'Sales Triggers': '',\n      'Email Provider': '',\n      'DMARC': '',\n      'SPF': '',\n      'TLS Valid': '',\n      'TLS Days Left': '',\n      'Last Audited': now,\n    },\n  });\n}\n\nreturn out;"
+      },
+      "id": "6d233e25-d836-561f-b5f4-03f739c24b55",
+      "name": "Shape Sheet Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e84495cf-76ec-5b94-8204-7545abbdf050",
+              "leftValue": "={{ String($('Config').first().json.updateMode || '').trim().toLowerCase() === 'all' || ['high', 'medium'].includes($json['Outreach Priority']) || $json.Status === 'skipped_invalid' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "670bb2cc-e5b9-57a5-bd11-2a80366cf55d",
+      "name": "Keep Qualified Rows",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        2220,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "Domain"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "65faaf1c-e429-531f-b7a3-a92e390a0120",
+      "name": "Update Prospect Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2440,
+        580
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start SenderVitals Run": {
+      "main": [
+        [
+          {
+            "node": "Run Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Finished?": {
+      "main": [
+        [
+          {
+            "node": "Run Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Poll Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Get Audit Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop on Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly Schedule (optional)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Prospect Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Prospect Domains": {
+      "main": [
+        [
+          {
+            "node": "Build Domain Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Domain Batches": {
+      "main": [
+        [
+          {
+            "node": "Has Domains to Audit?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Domains to Audit?": {
+      "main": [
+        [
+          {
+            "node": "Start SenderVitals Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shape Sheet Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Audit Results": {
+      "main": [
+        [
+          {
+            "node": "Shape Sheet Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape Sheet Rows": {
+      "main": [
+        [
+          {
+            "node": "Keep Qualified Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Qualified Rows": {
+      "main": [
+        [
+          {
+            "node": "Update Prospect Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

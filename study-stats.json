@@ -1,0 +1,334 @@
+{
+  "auditedAt": "2026-12-20T10:07:03.858Z",
+  "totalSubmitted": 230,
+  "statuses": {
+    "ok": 204,
+    "partial": 25,
+    "nxdomain": 1
+  },
+  "validAudited": 229,
+  "nxdomainOrErrorDomains": [
+    {
+      "domain": "chili-piper.com",
+      "status": "nxdomain"
+    }
+  ],
+  "scores": {
+    "count": 229,
+    "average": 91.6,
+    "median": 94,
+    "min": 15,
+    "max": 100,
+    "buckets": {
+      "90-100": 191,
+      "75-89": 32,
+      "60-74": 3,
+      "40-59": 1,
+      "0-39": 2
+    }
+  },
+  "dmarc": {
+    "counts": {
+      "quarantine": 74,
+      "reject": 142,
+      "none": 9,
+      "missing": 4
+    },
+    "missing": {
+      "count": 4,
+      "pct": 1.7
+    },
+    "none": {
+      "count": 9,
+      "pct": 3.9
+    },
+    "missingOrNone": {
+      "count": 13,
+      "pct": 5.7
+    },
+    "quarantine": {
+      "count": 74,
+      "pct": 32.3
+    },
+    "reject": {
+      "count": 142,
+      "pct": 62
+    },
+    "enforced": {
+      "count": 216,
+      "pct": 94.3
+    }
+  },
+  "spf": {
+    "counts": {
+      "valid": 221,
+      "missing": 2,
+      "permerror": 6
+    },
+    "over10Lookups": {
+      "count": 5,
+      "pct": 2.2
+    },
+    "permerror": {
+      "count": 6,
+      "pct": 2.6
+    },
+    "missing": {
+      "count": 2,
+      "pct": 0.9
+    },
+    "multiple": {
+      "count": 1,
+      "pct": 0.4
+    },
+    "brokenAny": {
+      "count": 8,
+      "pct": 3.5
+    }
+  },
+  "hygiene": {
+    "dkimCommonSelectorFound": {
+      "count": 216,
+      "pct": 94.3
+    },
+    "mtaStsMissing": {
+      "count": 207,
+      "checked": 229,
+      "pct": 90.4
+    },
+    "bimiMissing": {
+      "count": 146,
+      "checked": 229,
+      "pct": 63.8
+    },
+    "caaMissing": {
+      "count": 120,
+      "checked": 229,
+      "pct": 52.4
+    },
+    "hstsMissing": {
+      "count": 25,
+      "checked": 221,
+      "pct": 11.3
+    },
+    "securityTxtMissing": {
+      "count": 126,
+      "checked": 228,
+      "pct": 55.3
+    },
+    "llmsTxtPresent": {
+      "count": 166,
+      "checked": 228,
+      "pct": 72.8
+    },
+    "llmsTxtMissing": {
+      "count": 62,
+      "checked": 228,
+      "pct": 27.2
+    },
+    "tlsInvalid": {
+      "count": 2,
+      "checked": 227,
+      "pct": 0.9
+    },
+    "tlsExpiringSoon": {
+      "count": 0,
+      "pct": 0
+    },
+    "bimiPresent": {
+      "count": 83,
+      "checked": 229,
+      "pct": 36.2
+    },
+    "caaPresent": {
+      "count": 109,
+      "checked": 229,
+      "pct": 47.6
+    },
+    "dnssecSecure": {
+      "count": 46,
+      "checked": 229,
+      "pct": 20.1
+    },
+    "securityTxtPresent": {
+      "count": 102,
+      "checked": 228,
+      "pct": 44.7
+    }
+  },
+  "providers": [
+    {
+      "provider": "Google Workspace",
+      "count": 188,
+      "pct": 82.1
+    },
+    {
+      "provider": "Proofpoint",
+      "count": 23,
+      "pct": 10
+    },
+    {
+      "provider": "Self-hosted/Custom",
+      "count": 7,
+      "pct": 3.1
+    },
+    {
+      "provider": "Microsoft 365",
+      "count": 5,
+      "pct": 2.2
+    },
+    {
+      "provider": "None",
+      "count": 3,
+      "pct": 1.3
+    },
+    {
+      "provider": "Mimecast",
+      "count": 3,
+      "pct": 1.3
+    }
+  ],
+  "allTriggers": [
+    {
+      "trigger": "NO_MTA_STS",
+      "count": 204,
+      "pct": 89.1
+    },
+    {
+      "trigger": "USES_GOOGLE_WORKSPACE",
+      "count": 188,
+      "pct": 82.1
+    },
+    {
+      "trigger": "HAS_LLMS_TXT",
+      "count": 166,
+      "pct": 72.5
+    },
+    {
+      "trigger": "NO_SECURITY_TXT",
+      "count": 106,
+      "pct": 46.3
+    },
+    {
+      "trigger": "USES_ENTERPRISE_EMAIL_GATEWAY",
+      "count": 26,
+      "pct": 11.4
+    },
+    {
+      "trigger": "NO_HSTS",
+      "count": 25,
+      "pct": 10.9
+    },
+    {
+      "trigger": "DMARC_NO_RUA_REPORTING",
+      "count": 11,
+      "pct": 4.8
+    },
+    {
+      "trigger": "DMARC_POLICY_NONE",
+      "count": 9,
+      "pct": 3.9
+    },
+    {
+      "trigger": "USES_MICROSOFT_365",
+      "count": 5,
+      "pct": 2.2
+    },
+    {
+      "trigger": "SPF_LOOKUP_LIMIT_EXCEEDED",
+      "count": 5,
+      "pct": 2.2
+    },
+    {
+      "trigger": "DMARC_MISSING",
+      "count": 4,
+      "pct": 1.7
+    },
+    {
+      "trigger": "NO_MX_RECORD",
+      "count": 3,
+      "pct": 1.3
+    },
+    {
+      "trigger": "SPF_MISSING",
+      "count": 2,
+      "pct": 0.9
+    },
+    {
+      "trigger": "DOMAIN_UNREACHABLE_HTTP",
+      "count": 1,
+      "pct": 0.4
+    },
+    {
+      "trigger": "SPF_MULTIPLE_RECORDS",
+      "count": 1,
+      "pct": 0.4
+    }
+  ],
+  "topDefectTriggers": [
+    {
+      "trigger": "NO_MTA_STS",
+      "count": 204,
+      "pct": 89.1
+    },
+    {
+      "trigger": "NO_SECURITY_TXT",
+      "count": 106,
+      "pct": 46.3
+    },
+    {
+      "trigger": "NO_HSTS",
+      "count": 25,
+      "pct": 10.9
+    },
+    {
+      "trigger": "DMARC_NO_RUA_REPORTING",
+      "count": 11,
+      "pct": 4.8
+    },
+    {
+      "trigger": "DMARC_POLICY_NONE",
+      "count": 9,
+      "pct": 3.9
+    },
+    {
+      "trigger": "SPF_LOOKUP_LIMIT_EXCEEDED",
+      "count": 5,
+      "pct": 2.2
+    },
+    {
+      "trigger": "DMARC_MISSING",
+      "count": 4,
+      "pct": 1.7
+    },
+    {
+      "trigger": "NO_MX_RECORD",
+      "count": 3,
+      "pct": 1.3
+    },
+    {
+      "trigger": "SPF_MISSING",
+      "count": 2,
+      "pct": 0.9
+    },
+    {
+      "trigger": "DOMAIN_UNREACHABLE_HTTP",
+      "count": 1,
+      "pct": 0.4
+    }
+  ],
+  "summaryHighlights": {
+    "withAnyActionableTrigger": {
+      "count": 215,
+      "pct": 93.9
+    },
+    "withCoreEmailOrWebDefect": {
+      "count": 45,
+      "pct": 19.7
+    },
+    "enterpriseGatewayShare": {
+      "count": 26,
+      "pct": 11.4
+    }
+  }
+}

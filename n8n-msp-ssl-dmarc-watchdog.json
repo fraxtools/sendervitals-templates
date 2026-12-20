@@ -1,0 +1,568 @@
+{
+  "name": "Weekly SSL, DMARC & SPF Domain Monitor for MSPs (Google Sheets to Slack & Email)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly SSL, DMARC & SPF Domain Monitor for MSPs\n\nBuilt for MSPs, IT consultancies, web agencies, and in-house IT teams. Every Monday, audits all client domains with the [SenderVitals](https://apify.com/frax-tools/sendervitals) Apify Actor and sends **one grouped Slack (or email) digest** listing only domains needing action: expired/expiring SSL, missing DMARC, missing SPF, or SPF over the 10-DNS-lookup limit. **No alerts, no message.**\n\n### How it works\n1. Reads client domains from the `Domain` column of a Google Sheet, normalizing and deduplicating entries.\n2. Runs SenderVitals asynchronously with 60 s long-polling (no timeout issues; failed runs stop with an Apify log link).\n3. Groups active triggers by severity, sorts SSL alerts by days remaining, and posts one digest with a direct Apify run link.\n\n### Set up steps\n1. **Apify credential:** create an *HTTP Header Auth* credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (**include the space after `Bearer`**). Select it in all 3 Apify HTTP nodes: **Start SenderVitals Run**, **Poll Run Status**, and **Get Audit Results**.\n2. **Google Sheets:** connect your account and select your sheet in **Read Client Domains** (row 1 header: `Domain`).\n3. **Alerts:** connect Slack and pick a channel in **Send Slack Digest** (optional: enable **Send Email Digest** with SMTP).\n4. Click **Run Manually** to test, then **toggle the workflow Active** so the Monday schedule runs automatically. Apify's $5 free monthly credit covers ~830 domains (no card required); see the Actor page for current pay-per-event pricing.\n\n### Customization\n- Edit `alertTriggers` in **Config** to add `DMARC_POLICY_NONE`, `DOMAIN_UNREACHABLE_HTTP`, `SPF_PERMISSIVE_PLUS_ALL`, or `DOMAIN_NXDOMAIN`.\n- Adjust `maxDomainsPerSection` (default `20`), `reportAuditFailures`, or the Monday 08:00 schedule.",
+        "height": 880,
+        "width": 620
+      },
+      "id": "24051b38-1b8e-5d30-9dba-b2e7ae66eb6f",
+      "name": "Sticky Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -700,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Schedule & Config\nRuns **Monday 08:00** (instance time zone) or via **Run Manually**.\nConfigure `alertTriggers` (`SSL_EXPIRING_SOON` triggers at <=14 days; also supports `DMARC_POLICY_NONE`, `DOMAIN_UNREACHABLE_HTTP`, `SPF_PERMISSIVE_PLUS_ALL`), `maxDomainsPerSection` (20), and `reportAuditFailures`.",
+        "height": 220,
+        "width": 400,
+        "color": 7
+      },
+      "id": "4c421114-1d40-560a-91cc-c2835d912f3b",
+      "name": "Sticky Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Read Client Domains\nReads the `Domain` column (accepts domains, URLs, or emails).\nDeduplicates and removes invalid entries before calling Apify so they cost $0.",
+        "height": 220,
+        "width": 400,
+        "color": 7
+      },
+      "id": "c4a17c7c-3f31-5fc0-abdb-eddc60dcfbec",
+      "name": "Sticky Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Audit with SenderVitals (Async)\nStarts one async run (TLS on, AI files off; never retried) and long-polls up to 1 h. Failed runs stop with an Apify log link so a broken audit never looks healthy.",
+        "height": 220,
+        "width": 840,
+        "color": 7
+      },
+      "id": "3b0ba379-5050-5c07-a4e1-186e794f472f",
+      "name": "Sticky Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Grouped Digest\nGroups alerts by issue (SSL sorted by days left) and stays silent when all domains are healthy. Email is disabled by default — enable if needed. First test tip: inspect **Build Alert Digest** or add `DMARC_POLICY_NONE`.",
+        "height": 220,
+        "width": 480,
+        "color": 7
+      },
+      "id": "1ca7bccf-3c5b-5b3d-8880-bdb67304b239",
+      "name": "Sticky Step 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "b98b5be8-8f5f-58da-bb9c-36830f945c53",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6516928e-0f56-5686-b322-c4a77af39242",
+      "name": "Run Manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c3f3c183-a806-5ca6-aa9d-27a924d804d8",
+              "name": "alertTriggers",
+              "value": "SSL_EXPIRED,SSL_EXPIRING_SOON,DMARC_MISSING,SPF_LOOKUP_LIMIT_EXCEEDED,SPF_MISSING",
+              "type": "string"
+            },
+            {
+              "id": "e5c3c2ed-bc81-5fae-889a-9090272c7608",
+              "name": "reportAuditFailures",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "3007730d-d20c-561f-bfb3-da2f22cf9556",
+              "name": "maxDomainsPerSection",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "4525f88f-6aae-5305-b827-0a00c757dd2d",
+              "name": "concurrency",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59c5615e-914f-55d7-8c13-5be3c504d350",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "options": {}
+      },
+      "id": "f0e40d6b-83b1-5f13-a2c9-8ed6775120c0",
+      "name": "Read Client Domains",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Same normalization as the SenderVitals Actor: lowercase host, no scheme/path/port,\n// email -> domain, leading \"www.\" removed (except bare 2-label ccTLDs like www.co.uk).\nfunction normalize(raw) {\n  let s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();\n  if (!s) return null;\n  if (s.includes('@') && !s.includes('/')) s = s.split('@').pop();\n  let host = null;\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//.test(s) ? s : 'http://' + s).hostname;\n    } catch (e) {\n      host = null;\n    }\n  }\n  if (!host) {\n    host = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, '').split(/[\\/?#]/)[0];\n    host = host.split('@').pop().replace(/:\\d+$/, '');\n  }\n  host = host.replace(/\\.$/, '');\n  if (host.startsWith('www.')) {\n    const rest = host.slice(4);\n    if (rest.includes('.') && !/^(co|com|net|org|gov|edu|ac)\\.[a-z]{2}$/.test(rest)) host = rest;\n  }\n  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(xn--[a-z0-9-]{2,59}|[a-z]{2,63})$/;\n  return valid.test(host) ? host : null;\n}\n\nconst domains = [];\nfor (const item of $input.all()) {\n  const domain = normalize(item.json.Domain ?? item.json.domain);\n  if (domain && !domains.includes(domain)) domains.push(domain);\n}\n\nif (domains.length === 0) {\n  throw new Error('No valid domains found in the \"Domain\" column of the client sheet.');\n}\nif (domains.length > 10000) {\n  throw new Error(`Found ${domains.length} domains. One weekly digest supports up to 10,000; split the sheet.`);\n}\n\n// One single run, so the digest always covers the whole portfolio in one message.\nreturn [{ json: { domains } }];"
+      },
+      "id": "a6ef0376-9bdf-54fb-8bb0-3ab67c550a81",
+      "name": "Build Client Domain List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/frax-tools~sendervitals/runs?waitForFinish=60&timeout=3600&memory=256",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ domains: $json.domains, profile: 'full', includeHttpChecks: true, includeAiFiles: false, includeRdap: false, concurrency: $('Config').first().json.concurrency, maxDomains: Math.max($json.domains.length, 1) }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "9bfae33c-1bb1-5609-84fb-ed8cc291d932",
+      "name": "Start SenderVitals Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        560
+      ],
+      "notes": "Async run, no 300 s sync limit. Never retried, to avoid duplicate runs."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ac27b8f6-135e-5647-8819-a5dc32d7dbc1",
+              "leftValue": "={{ ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'].includes($json.data.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ed86e9a9-3bbc-558b-a578-2d2cd8f4d806",
+      "name": "Run Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1140,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}?waitForFinish=60",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "84afd3e7-efac-5a38-8170-dfade66d8db9",
+      "name": "Poll Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1140,
+        780
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "notesInFlow": true,
+      "notes": "Long-polls up to 60 s per call until the run ends."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e21a3a17-9d78-5ac8-975d-f694536b747c",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3558d27c-ad0d-587c-8c9f-bfe7662ce63c",
+      "name": "Run Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=SenderVitals run {{ $json.data.id }} ended with status {{ $json.data.status }}. Log: https://console.apify.com/actors/runs/{{ $json.data.id }}"
+      },
+      "id": "9a6c4fc8-cdfb-55d8-baef-690c4dcdedc3",
+      "name": "Stop on Failed Run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.data.defaultDatasetId }}/items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "fields",
+              "value": "input,domain,status,overallScore,salesTriggers,dmarcPolicy,spfStatus,spfLookupCount,tlsValid,tlsDaysRemaining"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "75c36d69-b85a-5d41-96a9-938761e38b43",
+      "name": "Get Audit Results",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1580,
+        540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst ALERTS = String(cfg.alertTriggers || '')\n  .split(',')\n  .map((s) => s.trim().toUpperCase())\n  .filter(Boolean);\nconst MAX = Math.max(parseInt(cfg.maxDomainsPerSection, 10) || 20, 1);\n\nconst LABELS = {\n  SSL_EXPIRED: 'SSL certificate EXPIRED',\n  SSL_EXPIRING_SOON: 'SSL certificate expiring soon',\n  DMARC_MISSING: 'No DMARC record',\n  DMARC_POLICY_NONE: 'DMARC p=none (no enforcement)',\n  SPF_LOOKUP_LIMIT_EXCEEDED: 'SPF over the 10-DNS-lookup limit (PermError)',\n  SPF_MISSING: 'No SPF record',\n  SPF_MULTIPLE_RECORDS: 'Multiple SPF records (PermError)',\n  SPF_PERMISSIVE_PLUS_ALL: 'SPF allows any sender (+all)',\n  NO_MX_RECORD: 'No MX record',\n  DOMAIN_NXDOMAIN: 'Domain does not resolve (NXDOMAIN)',\n  DOMAIN_UNREACHABLE_HTTP: 'Website unreachable',\n};\n\nconst has = (v) => v !== null && v !== undefined;\n\nfunction describe(r, code) {\n  const parts = [];\n  if (code.startsWith('SSL_') && has(r.tlsDaysRemaining)) {\n    parts.push(r.tlsDaysRemaining < 0\n      ? `expired ${Math.abs(r.tlsDaysRemaining)} days ago`\n      : `${r.tlsDaysRemaining} days left`);\n  }\n  if (code === 'SPF_LOOKUP_LIMIT_EXCEEDED' && has(r.spfLookupCount)) parts.push(`${r.spfLookupCount} lookups`);\n  if (has(r.overallScore)) parts.push(`score ${r.overallScore}/100`);\n  return {\n    text: parts.length ? `${r.domain} (${parts.join(', ')})` : String(r.domain),\n    days: has(r.tlsDaysRemaining) ? r.tlsDaysRemaining : 99999,\n  };\n}\n\nconst groups = {};\nfor (const code of ALERTS) groups[code] = [];\nconst affected = new Set();\nconst failed = [];\nlet audited = 0;\n\nfor (const { json: r } of $input.all()) {\n  if (['ok', 'partial', 'nxdomain'].includes(r.status)) {\n    audited++;\n  } else if (cfg.reportAuditFailures) {\n    failed.push(`${r.domain || r.input} (${r.status})`);\n  }\n  const triggers = Array.isArray(r.salesTriggers) ? r.salesTriggers : [];\n  for (const code of ALERTS) {\n    if (triggers.includes(code)) {\n      groups[code].push(describe(r, code));\n      affected.add(r.domain);\n    }\n  }\n}\n\n// Nothing to report: return no items, so no Slack or email message is sent.\nif (affected.size === 0 && failed.length === 0) return [];\n\nfor (const code of ALERTS) {\n  if (code.startsWith('SSL_')) groups[code].sort((a, b) => a.days - b.days);\n}\n\nlet runId = '';\ntry {\n  runId = $('Run Finished?').first().json?.data?.id || '';\n} catch (e) {\n  runId = '';\n}\n\nconst date = new Date().toISOString().slice(0, 10);\nconst slack = [\n  `:rotating_light: *Weekly SSL, DMARC & SPF Domain Monitor* | ${date}`,\n  `*${affected.size}* of ${audited} audited client domains need attention.`,\n];\nconst email = [\n  `Weekly SSL, DMARC & SPF Domain Monitor | ${date}`,\n  `${affected.size} of ${audited} audited client domains need attention.`,\n];\n\nfor (const code of ALERTS) {\n  const list = groups[code];\n  if (list.length === 0) continue;\n  const label = LABELS[code] || code;\n  const shown = list.slice(0, MAX);\n  const more = list.length - shown.length;\n  slack.push('', `*${label}* (${list.length})`, ...shown.map((x) => `• ${x.text}`));\n  email.push('', `${label} (${list.length})`, ...shown.map((x) => `- ${x.text}`));\n  if (more > 0) {\n    slack.push(`_…and ${more} more_`);\n    email.push(`...and ${more} more`);\n  }\n}\n\nif (failed.length > 0) {\n  const shown = failed.slice(0, MAX);\n  slack.push('', `*Could not be audited* (${failed.length})`, ...shown.map((x) => `• ${x}`));\n  email.push('', `Could not be audited (${failed.length})`, ...shown.map((x) => `- ${x}`));\n}\n\nif (runId) {\n  slack.push('', `Run log: https://console.apify.com/actors/runs/${runId}`);\n  email.push('', `Run log: https://console.apify.com/actors/runs/${runId}`);\n}\n\nconst extra = failed.length > 0 ? `, ${failed.length} not audited` : '';\nreturn [{\n  json: {\n    alertCount: affected.size,\n    auditedCount: audited,\n    failedCount: failed.length,\n    slackText: slack.join('\\n'),\n    emailSubject: `[Domain Monitor] ${affected.size} client domain(s) need attention${extra} | ${date}`,\n    emailText: email.join('\\n'),\n  },\n}];"
+      },
+      "id": "c2abf8ab-6b15-56de-8115-7ed26c74465a",
+      "name": "Build Alert Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1800,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "7b1f36da-9c4f-564e-8c57-c98944123c62",
+      "name": "Send Slack Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2040,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "",
+        "toEmail": "",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.emailText }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "204a0cbd-0212-5d86-9ea9-b7aa06f8a937",
+      "name": "Send Email Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2040,
+        700
+      ],
+      "disabled": true,
+      "notesInFlow": true,
+      "notes": "Enable, add your SMTP credential and replace both example.com addresses."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start SenderVitals Run": {
+      "main": [
+        [
+          {
+            "node": "Run Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Finished?": {
+      "main": [
+        [
+          {
+            "node": "Run Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Poll Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Run Status": {
+      "main": [
+        [
+          {
+            "node": "Run Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Get Audit Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop on Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Client Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Client Domains": {
+      "main": [
+        [
+          {
+            "node": "Build Client Domain List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Client Domain List": {
+      "main": [
+        [
+          {
+            "node": "Start SenderVitals Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Audit Results": {
+      "main": [
+        [
+          {
+            "node": "Build Alert Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Alert Digest": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Digest",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
