@@ -3,81 +3,82 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Cold Email Lead Enrichment: Bulk SPF, DMARC & SSL Audit\n\nBuilt for cold email agencies, RevOps teams, and email security consultants. Audit prospect domains in Google Sheets using the [SenderVitals](https://apify.com/frax-tools/sendervitals) Apify Actor (SPF, DMARC, MX/provider, TLS expiry, and security headers summarized into `Score`, `Outreach Priority`, `Primary Hook`, and `Sales Triggers`).\n\n### How it works\n1. Reads the `Domain` column (domains, URLs, or emails), normalizes and deduplicates values, and skips invalid entries at $0 cost.\n2. Runs SenderVitals asynchronously per batch with 60 s long-polling (no 300 s sync timeout, 1 h max per run).\n3. Fetches flat outreach fields and updates the original rows without creating duplicates.\n\n### Set up steps\n1. **Apify credential:** create an *HTTP Header Auth* credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (**include the space after `Bearer`**). Select it in all 3 Apify HTTP nodes: **Start SenderVitals Run**, **Poll Run Status**, and **Get Audit Results**.\n2. **Google Sheets:** connect your account and select the same spreadsheet and tab in **Read Prospect Domains** and **Update Prospect Sheet**.\n3. **Row 1 headers (copy-paste as CSV):**\n`Domain,Status,Score,Outreach Priority,Primary Hook,Sales Triggers,Email Provider,DMARC,SPF,TLS Valid,TLS Days Left,Last Audited`\n4. Click **Run Manually** to test. Apify's $5 free monthly credit covers ~830 domains (no card required); check the Actor page for current pay-per-event rates.\n\n### Customization\n- In **Config**, switch `updateMode` from `all` to `qualified_only` to update only `high`/`medium` prospects (plus `skipped_invalid` rows).\n- Switch `profile` to `email_only` for faster DNS-only audits, adjust `batchSize`/`concurrency`, or enable **Weekly Schedule (optional)**.",
-        "height": 880,
-        "width": 620
+        "content": "# Cold Email Lead Enrichment: Bulk SPF, DMARC & SSL Audit\n\n### What this workflow does\nBuilt for cold email agencies, RevOps teams, and email security consultants. Audit prospect domains in Google Sheets using the [SenderVitals](https://apify.com/frax-tools/sendervitals) Apify Actor (SPF, DMARC, MX/provider, TLS expiry, and security headers summarized into `Score`, `Outreach Priority`, `Primary Hook`, and `Sales Triggers`).\n\n### How it works\n1. Reads the `Domain` column (domains, URLs, or emails), normalizes and deduplicates values, and skips invalid entries at $0 cost.\n2. Runs SenderVitals asynchronously per batch with 60 s long-polling (no 300 s sync timeout, 1 h max per run).\n3. Fetches flat outreach fields and updates the original rows without creating duplicates.\n\n### Prerequisites / Setup steps\n1. **Apify credential:** create an *HTTP Header Auth* credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (**include the space after `Bearer`**). Select it in all 3 Apify HTTP nodes: **Start SenderVitals Run**, **Poll Run Status**, and **Get Audit Results**.\n2. **Google Sheets:** connect your account and select the same spreadsheet and tab in **Read Prospect Domains** and **Update Prospect Sheet**.\n3. **Row 1 headers (copy-paste as CSV):**\n`Domain,Status,Score,Outreach Priority,Primary Hook,Sales Triggers,Email Provider,DMARC,SPF,TLS Valid,TLS Days Left,Last Audited`\n4. Click **Run Manually** to test. Apify's $5 free monthly credit covers ~830 domains (no card required); check the Actor page for current pay-per-event rates.\n\n### Customization tips\n- In **Config**, switch `updateMode` from `all` to `qualified_only` to update only `high`/`medium` prospects (plus `skipped_invalid` rows).\n- Switch `profile` to `email_only` for faster DNS-only audits, adjust `batchSize`/`concurrency`, or enable **Weekly Schedule (optional)**.",
+        "height": 968,
+        "width": 660,
+        "color": 7
       },
-      "id": "1203d079-2f85-5f64-ac3f-8327abcd645d",
+      "id": "1c4ad56e-773c-4d3e-bda8-127798abe21d",
       "name": "Sticky Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -700,
+        -820,
         120
       ]
     },
     {
       "parameters": {
-        "content": "### 1. Trigger & Config\nRun manually or enable **Weekly Schedule** (Monday 07:00, instance time zone).\nSet `updateMode` (`all` or `qualified_only`), `batchSize`, `profile` (`full` / `email_only`), and `concurrency`. Watch your Apify plan concurrency when running multiple batches.",
-        "height": 220,
-        "width": 400,
-        "color": 7
+        "content": "## 1. Trigger & Read Prospect Domains\nLoads settings from **Config**, reads the Domain column and builds clean, deduplicated batches.",
+        "height": 620,
+        "width": 1160,
+        "color": 4
       },
-      "id": "ab1fa733-3225-5c75-92b0-4685db8171c7",
+      "id": "410b4cf1-55a9-4a2a-aa92-54fc021bf20e",
       "name": "Sticky Step 1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -40,
-        200
+        -80,
+        280
       ]
     },
     {
       "parameters": {
-        "content": "### 2. Read & Batch Domains\nReads `Domain` (domains, URLs, or emails; best with 1 row per unique domain).\nNormalizes and deduplicates inputs. Invalid entries are never sent or charged and are marked `skipped_invalid`.",
-        "height": 220,
-        "width": 400,
-        "color": 7
+        "content": "## 2. Run SenderVitals Bulk Audit (Apify)\nStarts the Actor per batch, long-polls until finished, stops with a log link on failure and fetches results.",
+        "height": 620,
+        "width": 920,
+        "color": 5
       },
-      "id": "04b71f32-6307-51e5-8f5b-c95511da8c61",
+      "id": "b334674e-51f2-4cbe-9327-11d0893907cd",
       "name": "Sticky Step 2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        420,
-        200
+        1300,
+        280
       ]
     },
     {
       "parameters": {
-        "content": "### 3. Audit with SenderVitals (Async)\nStarts one async Apify run per batch (never retried to avoid duplicate runs) and long-polls up to 1 h. Failed runs stop with a link to the Apify log. **Get Audit Results** fetches only the flat v1.0.4 fields.",
-        "height": 220,
-        "width": 1040,
-        "color": 7
+        "content": "## 3. Shape & Filter Outreach Rows\nMaps audit output to sheet columns (Score, Priority, Hook, Triggers) and applies the update mode filter.",
+        "height": 620,
+        "width": 480,
+        "color": 6
       },
-      "id": "10b766ba-44b9-54d8-86ad-241c5959785b",
+      "id": "4215f97d-6bd1-48d4-a334-ff4c0c0d0c4b",
       "name": "Sticky Step 3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        860,
-        200
+        2440,
+        280
       ]
     },
     {
       "parameters": {
-        "content": "### 4. Update Prospect Sheet\nMatches rows on the original `Domain` cell so no duplicate rows are added. Default `all` writes every audited row; `qualified_only` writes `high`, `medium`, and `skipped_invalid` rows. Use **Primary Hook** in your CRM or sequencer.",
-        "height": 220,
-        "width": 620,
-        "color": 7
+        "content": "## 4. Update Prospect Sheet\nWrites results back to the original rows by Domain, no duplicates.",
+        "height": 620,
+        "width": 380.0,
+        "color": 3
       },
-      "id": "7fdde455-05fd-526a-b746-f742439a5cb7",
+      "id": "086394e5-ec47-4f43-8c2a-0905792aba61",
       "name": "Sticky Step 4",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1960,
-        200
+        3080.0,
+        280
       ]
     },
     {
@@ -246,7 +247,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
+        1380,
         480
       ],
       "notes": "Async run, no 300 s sync limit. Never retried, to avoid duplicate runs."
@@ -281,7 +282,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1340,
+        1600,
         480
       ]
     },
@@ -299,7 +300,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1340,
+        1600,
         720
       ],
       "retryOnFail": true,
@@ -337,7 +338,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1560,
+        1820,
         480
       ]
     },
@@ -350,7 +351,7 @@
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        1780,
+        2040,
         720
       ]
     },
@@ -385,7 +386,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1780,
+        2040,
         480
       ],
       "retryOnFail": true,
@@ -401,7 +402,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2000,
+        2520,
         580
       ]
     },
@@ -435,7 +436,7 @@
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        2220,
+        2740,
         580
       ]
     },
@@ -469,7 +470,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2440,
+        3220,
         580
       ]
     }
