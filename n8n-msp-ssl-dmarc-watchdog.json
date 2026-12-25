@@ -1,84 +1,115 @@
 {
-  "name": "Weekly SSL, DMARC & SPF Domain Monitor for MSPs (Google Sheets to Slack & Email)",
+  "name": "Watch client domains for SSL, DMARC, SPF and DKIM regressions with Google Sheets and Slack",
   "nodes": [
     {
       "parameters": {
-        "content": "# Weekly SSL, DMARC & SPF Domain Monitor for MSPs\n\n### What this workflow does\nBuilt for MSPs, IT consultancies, web agencies, and in-house IT teams. Every Monday, audits all client domains with the [SenderVitals](https://apify.com/frax-tools/sendervitals) Apify Actor and sends **one grouped Slack (or email) digest** listing only domains needing action: expired/expiring SSL, missing DMARC, missing SPF, or SPF over the 10-DNS-lookup limit. **No alerts, no message.**\n\n### How it works\n1. Reads client domains from the `Domain` column of a Google Sheet, normalizing and deduplicating entries.\n2. Runs SenderVitals asynchronously with 60 s long-polling (no timeout issues; failed runs stop with an Apify log link).\n3. Groups active triggers by severity, sorts SSL alerts by days remaining, and posts one digest with a direct Apify run link.\n\n### Prerequisites / Setup steps\n1. **Apify credential:** create an *HTTP Header Auth* credential with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (**include the space after `Bearer`**). Select it in all 3 Apify HTTP nodes: **Start SenderVitals Run**, **Poll Run Status**, and **Get Audit Results**.\n2. **Google Sheets:** connect your account and select your sheet in **Read Client Domains** (row 1 header: `Domain`).\n3. **Alerts:** connect Slack and pick a channel in **Send Slack Digest** (optional: enable **Send Email Digest** with SMTP).\n4. Click **Run Manually** to test, then **toggle the workflow Active** so the Monday schedule runs automatically. Apify's $5 free monthly credit covers ~830 domains (no card required); see the Actor page for current pay-per-event pricing.\n\n### Customization tips\n- Edit `alertTriggers` in **Config** to add `DMARC_POLICY_NONE`, `DOMAIN_UNREACHABLE_HTTP`, `SPF_PERMISSIVE_PLUS_ALL`, or `DOMAIN_NXDOMAIN`.\n- Adjust `maxDomainsPerSection` (default `20`), `reportAuditFailures`, or the Monday 08:00 schedule.",
-        "height": 968,
-        "width": 660,
-        "color": 7
+        "content": "# Watch client domains for SSL, DMARC, SPF and DKIM regressions\n\nFor MSPs, IT consultancies and web agencies. It tells you what broke since the last run, for which client, and opens one ticket per problem instead of one per week.\n\n## How it works\n1. Every Monday, by hand or through a webhook, it reads your `Clients` tab and audits all domains in one [SenderVitals](https://apify.com/frax-tools/sendervitals) run.\n2. It compares each domain with its last known state in the `History` tab and scores it as critical, warning or ok.\n3. It sends an internal summary, a report for each client that changed and optional tickets. Then it saves the run to `History`.\n\n## Setup\n1. Create a Google Sheet with an empty `History` tab and a `Clients` tab with the headers `Client`, `Domain`, `AccountManagerEmail`, `SlackChannel` and `Active`. Select them in the three Google Sheets nodes.\n2. Add a *Header Auth* credential (name `Authorization`, value `Bearer` + space + your Apify token) to the three Apify nodes.\n3. Connect Slack, set `mspSlackChannel` in **Config** and pick a channel in **Send Error Alert to Slack**.\n4. Add a second *Header Auth* credential with your own secret to the webhook, or delete that node.\n5. Run it manually and check the summary. Then set `enableClientNotifications` to true and activate it.\n\nOptional: enable the two email nodes with SMTP.\n\nSenderVitals is a paid Actor by the author of this template. Apify's free credit covers about 190 domains per week.\n\n## Customization\n- Change thresholds and limits in **Config**.\n- Set `clientReportMode` to `issues` to report open problems every week.\n\n**Limit:** DKIM is checked on common selectors only.",
+        "height": 800,
+        "width": 740
       },
-      "id": "0a2f571d-2516-42ad-870e-85d18ab16294",
+      "id": "d195c4eb-772b-45ec-b98e-a41988a06434",
       "name": "Sticky Overview",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -820,
-        120
+        -940,
+        80
       ]
     },
     {
       "parameters": {
-        "content": "## 1. Schedule & Fetch Client Domains\nRuns every Monday (or manually), loads settings from **Config** and reads the client domain list from Google Sheets, normalized and deduplicated.",
-        "height": 680,
-        "width": 940,
-        "color": 4
+        "content": "## 1. Load the client list\nCleans and deduplicates domains. An empty list or an unknown client stops the run with an alert.",
+        "height": 800,
+        "width": 1400,
+        "color": 7
       },
-      "id": "403187a1-363f-4f13-b1e4-a8ba91cdf42b",
+      "id": "14bbd8ad-14f3-424c-a6dc-9d08e03cb6d5",
       "name": "Sticky Step 1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -80,
-        280
+        -120,
+        80
       ]
     },
     {
       "parameters": {
-        "content": "## 2. Run SenderVitals Bulk Audit (Apify)\nStarts the Actor asynchronously, long-polls until the run finishes, stops with a log link on failure and fetches the dataset.",
-        "height": 680,
-        "width": 920,
-        "color": 5
+        "content": "## 2. Audit all domains in one run\nWaits until the audit ends. A failed audit stops here and leaves the history untouched.",
+        "height": 800,
+        "width": 1180,
+        "color": 7
       },
-      "id": "16be2c64-85d6-42f1-8ec4-43d6ca90ecf9",
+      "id": "bf25f858-ee98-4a9c-b32f-a27bfe1afa6f",
       "name": "Sticky Step 2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1100,
-        280
+        1340,
+        80
       ]
     },
     {
       "parameters": {
-        "content": "## 3. Classify Risks & Build Digest\nKeeps only domains with selected alert triggers, groups by severity and sorts SSL by days left.",
-        "height": 680,
-        "width": 380.0,
-        "color": 6
+        "content": "## 3. Find what changed\nUses the last known value of each check, so an inconclusive result never looks like a change.",
+        "height": 800,
+        "width": 660,
+        "color": 7
       },
-      "id": "93df5a85-df46-4192-8377-9671ef2c9a9d",
+      "id": "649d717e-564a-40b3-88f6-440cfc33c7bd",
       "name": "Sticky Step 3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2180.0,
-        280
+        2580,
+        80
       ]
     },
     {
       "parameters": {
-        "content": "## 4. Notify Team\nPosts one grouped digest to Slack (email optional). No alerts = no message.",
-        "height": 680,
-        "width": 380.0,
-        "color": 3
+        "content": "## 4. Tell the team and the clients\nThe team summary is always sent. If it does not arrive, something is wrong.",
+        "height": 800,
+        "width": 1160,
+        "color": 7
       },
-      "id": "bebe1c15-89dc-4ea7-a553-ff9753254bc5",
+      "id": "2e15c9aa-3d6e-46c2-8f27-75d826cdff48",
       "name": "Sticky Step 4",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2680.0,
-        280
+        3300,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Open helpdesk tickets (optional)\nOne ticket per new critical problem. Set `enableTicketCreation` and `psaWebhookUrl` in **Config**.",
+        "height": 360,
+        "width": 1160,
+        "color": 7
+      },
+      "id": "a10d2512-e9b9-458e-85a0-1d831c3dd09f",
+      "name": "Sticky Step 5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        940
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 7. Report failures\nPosts to Slack when a scheduled or webhook run fails.",
+        "height": 360,
+        "width": 1120,
+        "color": 7
+      },
+      "id": "4cab027a-6ee3-407e-9832-e7eb65cd4e11",
+      "name": "Sticky Step 6",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        940
       ]
     },
     {
@@ -95,65 +126,161 @@
           ]
         }
       },
-      "id": "b98b5be8-8f5f-58da-bb9c-36830f945c53",
+      "id": "c21860a8-6b0e-419d-920b-335055052900",
       "name": "Every Monday 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
         0,
-        480
+        260
       ]
     },
     {
       "parameters": {},
-      "id": "6516928e-0f56-5686-b322-c4a77af39242",
+      "id": "d4565635-8be2-4902-b588-a1e83c5f3746",
       "name": "Run Manually",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        680
+        460
       ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sendervitals-msp-audit",
+        "responseMode": "onReceived",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "id": "50c637c9-0a8b-4fc4-b1fb-3cf9b8c7267a",
+      "name": "On-Demand Audit Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        660
+      ],
+      "webhookId": "a3629909-da26-4b00-8abf-c6a78366285e"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "c3f3c183-a806-5ca6-aa9d-27a924d804d8",
-              "name": "alertTriggers",
-              "value": "SSL_EXPIRED,SSL_EXPIRING_SOON,DMARC_MISSING,SPF_LOOKUP_LIMIT_EXCEEDED,SPF_MISSING",
-              "type": "string"
+              "id": "e290dacb-ffb2-40db-8072-4035db25f31c",
+              "name": "sslCriticalDays",
+              "value": 7,
+              "type": "number"
             },
             {
-              "id": "e5c3c2ed-bc81-5fae-889a-9090272c7608",
-              "name": "reportAuditFailures",
-              "value": true,
+              "id": "f10b6542-4c29-42f3-9794-3eb4c2b248b8",
+              "name": "sslWarningDays",
+              "value": 14,
+              "type": "number"
+            },
+            {
+              "id": "75ca036a-d07d-4522-a7f1-e740bc1f8bf8",
+              "name": "sslNoticeDays",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "7ed987fa-23ff-451f-80e7-cc72019de04a",
+              "name": "spfLookupWarning",
+              "value": 8,
+              "type": "number"
+            },
+            {
+              "id": "dcb136e1-a168-4133-8104-f4731cd4ec9d",
+              "name": "minScoreWarning",
+              "value": 70,
+              "type": "number"
+            },
+            {
+              "id": "1cd202aa-80a7-4e24-bb95-a925d19b7e70",
+              "name": "minScoreCritical",
+              "value": 45,
+              "type": "number"
+            },
+            {
+              "id": "68a796c4-638b-49f5-b200-39f6d4835394",
+              "name": "requireDkim",
+              "value": false,
               "type": "boolean"
             },
             {
-              "id": "3007730d-d20c-561f-bfb3-da2f22cf9556",
-              "name": "maxDomainsPerSection",
+              "id": "31b6f1c6-ada9-4d10-b667-a4d87dec4c88",
+              "name": "maxDomainsPerRun",
+              "value": 250,
+              "type": "number"
+            },
+            {
+              "id": "e1aa33a4-d288-4f17-880c-3bad5c4a07d7",
+              "name": "concurrency",
               "value": 20,
               "type": "number"
             },
             {
-              "id": "4525f88f-6aae-5305-b827-0a00c757dd2d",
-              "name": "concurrency",
-              "value": 20,
-              "type": "number"
+              "id": "624a4b52-978b-544f-9245-57d2493b0de9",
+              "name": "mspName",
+              "value": "Your MSP name",
+              "type": "string"
+            },
+            {
+              "id": "46c5c16d-2742-49c4-b87a-43f93be7bc71",
+              "name": "mspSlackChannel",
+              "value": "#msp-domain-alerts",
+              "type": "string"
+            },
+            {
+              "id": "17578cfb-0904-4eab-b09e-bc7786218a6a",
+              "name": "mspSummaryEmail",
+              "value": "ops@example.com",
+              "type": "string"
+            },
+            {
+              "id": "7359ddb6-1102-5f10-ba84-0f593ff1eed9",
+              "name": "fromEmail",
+              "value": "alerts@example.com",
+              "type": "string"
+            },
+            {
+              "id": "83a91732-7445-4141-8585-1eca94ee1314",
+              "name": "enableClientNotifications",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "0f148253-b1ba-5f52-bd62-3c63ed9859f5",
+              "name": "clientReportMode",
+              "value": "changes",
+              "type": "string"
+            },
+            {
+              "id": "099d868e-c627-4a3e-8c9c-df14ed45ba0b",
+              "name": "enableTicketCreation",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "77f9e085-2e96-47a4-9471-c9e828756fd2",
+              "name": "psaWebhookUrl",
+              "value": "https://your-psa.example.com/api/v1/tickets",
+              "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "59c5615e-914f-55d7-8c13-5be3c504d350",
+      "id": "52d16773-9d24-48de-ade4-26943ea5d678",
       "name": "Config",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
         240,
-        560
+        460
       ]
     },
     {
@@ -172,26 +299,107 @@
         },
         "options": {}
       },
-      "id": "f0e40d6b-83b1-5f13-a2c9-8ed6775120c0",
+      "id": "4f1268bf-0ebc-412b-913b-322727f9db4d",
       "name": "Read Client Domains",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
         460,
-        560
+        460
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "options": {}
+      },
+      "id": "2b833103-fcb9-4f38-97a8-90095f7e0178",
+      "name": "Read Audit History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        680,
+        460
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize domains identically to the SenderVitals Actor:\n// lowercase host, strip scheme/path/port, email -> domain, strip leading 'www.' (except 2-label ccTLDs).\nfunction normalizeDomain(raw) {\n  let s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();\n  if (!s) return null;\n  if (s.includes('@') && !s.includes('/')) s = s.split('@').pop();\n  let host = null;\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//.test(s) ? s : 'http://' + s).hostname;\n    } catch (e) {\n      host = null;\n    }\n  }\n  if (!host) {\n    host = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, '').split(/[\\/?#]/)[0];\n    host = host.split('@').pop().replace(/:\\d+$/, '');\n  }\n  host = host.replace(/\\.$/, '');\n  if (host.startsWith('www.')) {\n    const rest = host.slice(4);\n    if (rest.includes('.') && !/^(co|com|net|org|gov|edu|ac)\\.[a-z]{2}$/.test(rest)) host = rest;\n  }\n  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(xn--[a-z0-9-]{2,59}|[a-z]{2,63})$/;\n  return valid.test(host) ? host : null;\n}\n\nconst cfg = $('Config').first().json;\nconst maxDomains = Math.max(1, Number(cfg.maxDomainsPerRun) || 250);\n\n// Optional client filter when invoked via On-Demand Audit Webhook\nlet clientFilter = '';\ntry {\n  const wh = $('On-Demand Audit Webhook').first()?.json;\n  const rawFilter = wh?.body?.client ?? wh?.query?.client ?? '';\n  clientFilter = String(rawFilter).trim();\n} catch (e) {\n  clientFilter = '';\n}\nconst clientFilterLower = clientFilter.toLowerCase();\n\nconst sheetItems = $('Read Client Domains').all();\nconst domainMeta = {};\nconst domains = [];\nconst skippedInvalidSamples = [];\nlet totalRows = 0;\nlet skippedInvalidCount = 0;\nlet skippedInactiveCount = 0;\nlet truncatedCount = 0;\nconst conflicts = [];\n\nfor (const item of sheetItems) {\n  const row = item.json || {};\n  const rawDomain = row.Domain ?? row.domain ?? row.Website ?? row.website ?? '';\n  const rawClient = String(row.Client ?? row.client ?? row.ClientName ?? '').trim();\n\n  // Skip blank rows (including the empty object emitted when a sheet has no data rows)\n  if (!String(rawDomain).trim() && !rawClient) continue;\n  totalRows++;\n\n  const activeVal = String(row.Active ?? row.active ?? 'true').trim().toLowerCase();\n  if (['false', 'no', '0', 'inactive', 'paused'].includes(activeVal)) {\n    skippedInactiveCount++;\n    continue;\n  }\n\n  const clientName = rawClient || 'Unassigned';\n  if (clientFilterLower && clientName.toLowerCase() !== clientFilterLower) {\n    continue;\n  }\n\n  const norm = normalizeDomain(rawDomain);\n  if (!norm) {\n    skippedInvalidCount++;\n    if (skippedInvalidSamples.length < 10) {\n      skippedInvalidSamples.push(String(rawDomain).trim() || '(empty)');\n    }\n    continue;\n  }\n\n  if (domainMeta[norm]) {\n    // Same domain twice: keep the first row, but say so when the clients differ\n    if (domainMeta[norm].client !== clientName) conflicts.push(`${norm} (${domainMeta[norm].client} / ${clientName})`);\n    continue;\n  }\n\n  if (domains.length >= maxDomains) {\n    truncatedCount++;\n    continue;\n  }\n\n  domains.push(norm);\n  domainMeta[norm] = {\n    client: clientName,\n    accountManagerEmail: String(row.AccountManagerEmail ?? row.accountManagerEmail ?? row.Email ?? row.email ?? '').trim(),\n    slackChannel: String(row.SlackChannel ?? row.slackChannel ?? row.Channel ?? row.channel ?? '').trim(),\n    rawInput: String(rawDomain).trim(),\n  };\n}\n\nreturn [{\n  json: {\n    hasDomains: domains.length > 0,\n    domains,\n    domainMeta,\n    clientFilter: clientFilter || null,\n    totalRows,\n    validCount: domains.length,\n    skippedInvalidCount,\n    skippedInvalidSamples,\n    skippedInactiveCount,\n    truncatedCount,\n    conflicts,\n  },\n}];"
+      },
+      "id": "6783a737-2125-484b-922f-734c286c14c5",
+      "name": "Prepare Audit Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        460
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Same normalization as the SenderVitals Actor: lowercase host, no scheme/path/port,\n// email -> domain, leading \"www.\" removed (except bare 2-label ccTLDs like www.co.uk).\nfunction normalize(raw) {\n  let s = String(raw === null || raw === undefined ? '' : raw).trim().toLowerCase();\n  if (!s) return null;\n  if (s.includes('@') && !s.includes('/')) s = s.split('@').pop();\n  let host = null;\n  if (typeof URL === 'function') {\n    try {\n      host = new URL(/^[a-z][a-z0-9+.-]*:\\/\\//.test(s) ? s : 'http://' + s).hostname;\n    } catch (e) {\n      host = null;\n    }\n  }\n  if (!host) {\n    host = s.replace(/^[a-z][a-z0-9+.-]*:\\/\\//, '').split(/[\\/?#]/)[0];\n    host = host.split('@').pop().replace(/:\\d+$/, '');\n  }\n  host = host.replace(/\\.$/, '');\n  if (host.startsWith('www.')) {\n    const rest = host.slice(4);\n    if (rest.includes('.') && !/^(co|com|net|org|gov|edu|ac)\\.[a-z]{2}$/.test(rest)) host = rest;\n  }\n  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(xn--[a-z0-9-]{2,59}|[a-z]{2,63})$/;\n  return valid.test(host) ? host : null;\n}\n\nconst domains = [];\nfor (const item of $input.all()) {\n  const domain = normalize(item.json.Domain ?? item.json.domain);\n  if (domain && !domains.includes(domain)) domains.push(domain);\n}\n\nif (domains.length === 0) {\n  throw new Error('No valid domains found in the \"Domain\" column of the client sheet.');\n}\nif (domains.length > 10000) {\n  throw new Error(`Found ${domains.length} domains. One weekly digest supports up to 10,000; split the sheet.`);\n}\n\n// One single run, so the digest always covers the whole portfolio in one message.\nreturn [{ json: { domains } }];"
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7c3ed249-5358-4c84-9ce5-32c7a7bb5015",
+              "leftValue": "={{ $json.hasDomains }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       },
-      "id": "a6ef0376-9bdf-54fb-8bb0-3ab67c550a81",
-      "name": "Build Client Domain List",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "556da083-9e23-40b7-9867-7008ecf255cb",
+      "name": "Has Valid Domains?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
       "position": [
-        680,
-        560
+        1120,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $json.clientFilter ? 'No active domains found for client \"' + $json.clientFilter + '\". Check the name in the Clients tab.' : 'No valid active domains in the Clients tab. Nothing was audited.' }}"
+      },
+      "id": "611c0c78-f8fa-4998-bb8e-c12bc3ef67bc",
+      "name": "No Domains to Audit",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        680
       ]
     },
     {
@@ -207,15 +415,14 @@
           "timeout": 120000
         }
       },
-      "id": "9bfae33c-1bb1-5609-84fb-ed8cc291d932",
+      "id": "82e955c5-362b-4cd5-87dc-973eef86129d",
       "name": "Start SenderVitals Run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1180,
-        560
-      ],
-      "notes": "Async run, no 300 s sync limit. Never retried, to avoid duplicate runs."
+        1420,
+        440
+      ]
     },
     {
       "parameters": {
@@ -228,9 +435,9 @@
           },
           "conditions": [
             {
-              "id": "ac27b8f6-135e-5647-8819-a5dc32d7dbc1",
-              "leftValue": "={{ ['SUCCEEDED', 'FAILED', 'TIMED-OUT', 'ABORTED'].includes($json.data.status) }}",
-              "rightValue": "",
+              "id": "0841ca43-d6fc-4895-9c5f-c465e2755542",
+              "leftValue": "={{ ['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes($json.data?.status) }}",
+              "rightValue": true,
               "operator": {
                 "type": "boolean",
                 "operation": "true",
@@ -242,13 +449,13 @@
         },
         "options": {}
       },
-      "id": "ed86e9a9-3bbc-558b-a578-2d2cd8f4d806",
+      "id": "f0134e0f-f6a9-4ae7-97d4-ca86fed778ec",
       "name": "Run Finished?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1400,
-        560
+        1660,
+        440
       ]
     },
     {
@@ -260,19 +467,17 @@
           "timeout": 120000
         }
       },
-      "id": "84afd3e7-efac-5a38-8170-dfade66d8db9",
+      "id": "bd247664-c37d-4147-b558-fe883cfb9298",
       "name": "Poll Run Status",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1400,
-        780
+        1660,
+        680
       ],
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000,
-      "notesInFlow": true,
-      "notes": "Long-polls up to 60 s per call until the run ends."
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -285,8 +490,8 @@
           },
           "conditions": [
             {
-              "id": "e21a3a17-9d78-5ac8-975d-f694536b747c",
-              "leftValue": "={{ $json.data.status }}",
+              "id": "e430a08f-8924-4085-8aeb-0079a1c593dc",
+              "leftValue": "={{ $json.data?.status }}",
               "rightValue": "SUCCEEDED",
               "operator": {
                 "type": "string",
@@ -298,26 +503,13 @@
         },
         "options": {}
       },
-      "id": "3558d27c-ad0d-587c-8c9f-bfe7662ce63c",
+      "id": "2a34f149-086e-4a0b-940f-76379cf5f6c7",
       "name": "Run Succeeded?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1620,
-        540
-      ]
-    },
-    {
-      "parameters": {
-        "errorMessage": "=SenderVitals run {{ $json.data.id }} ended with status {{ $json.data.status }}. Log: https://console.apify.com/actors/runs/{{ $json.data.id }}"
-      },
-      "id": "9a6c4fc8-cdfb-55d8-baef-690c4dcdedc3",
-      "name": "Stop on Failed Run",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        1840,
-        720
+        1900,
+        440
       ]
     },
     {
@@ -338,7 +530,7 @@
             },
             {
               "name": "fields",
-              "value": "input,domain,status,overallScore,salesTriggers,dmarcPolicy,spfStatus,spfLookupCount,tlsValid,tlsDaysRemaining"
+              "value": "input,domain,status,overallScore,deliverabilityScore,securityHygieneScore,emailProvider,hasMx,spfStatus,spfLookupCount,dmarcPolicy,dkimCommonSelectorFound,hasMtaSts,tlsValid,tlsDaysRemaining,tls,hasHsts,salesTriggers,topIssues,auditedAt"
             }
           ]
         },
@@ -346,13 +538,75 @@
           "timeout": 120000
         }
       },
-      "id": "75c36d69-b85a-5d41-96a9-938761e38b43",
+      "id": "6ab41d46-b906-43be-90a6-d7bf60182a7e",
       "name": "Get Audit Results",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1840,
-        540
+        2140,
+        340
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'SenderVitals Apify run ended with status ' + ($('Run Succeeded?').first().json.data?.status || 'UNKNOWN') + '. Inspect run log: https://console.apify.com/actors/runs/' + ($('Run Succeeded?').first().json.data?.id || '') }}"
+      },
+      "id": "e40b44b2-7a8a-4276-af87-aec619691242",
+      "name": "Stop on Failed Run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2140,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst batch = $('Prepare Audit Batch').first().json;\nconst domainMeta = batch.domainMeta || {};\nconst runId = $('Run Succeeded?').first().json?.data?.id || '';\n\nconst sslCriticalDays = Number(cfg.sslCriticalDays ?? 7);\nconst sslWarningDays = Number(cfg.sslWarningDays ?? 14);\nconst sslNoticeDays = Number(cfg.sslNoticeDays ?? 30);\nconst spfLookupWarning = Number(cfg.spfLookupWarning ?? 8);\nconst minScoreCritical = Number(cfg.minScoreCritical ?? 45);\nconst minScoreWarning = Number(cfg.minScoreWarning ?? 70);\nconst requireDkim = cfg.requireDkim === true;\nconst ticketsOn = cfg.enableTicketCreation === true;\n\nconst DMARC_RANK = { missing: 0, invalid: 0, none: 1, quarantine: 2, reject: 3 };\nconst SEVERITY_RANK = { ok: 0, warning: 1, critical: 2 };\nconst SSL_LEVELS = ['ok', 'notice', 'warning', 'critical', 'invalid'];\nconst isKnown = (v) => v !== null && v !== undefined && v !== '';\nconst toNumber = (v) => (isKnown(v) && !Number.isNaN(Number(v)) ? Number(v) : null);\nconst toBool = (v) => ({ true: true, yes: true, 1: true, false: false, no: false, 0: false }[String(v ?? '').trim().toLowerCase()] ?? null);\nconst splitList = (v) => String(v ?? '').split(/[;,]/).map((s) => s.trim()).filter(Boolean);\n\n// A short-lived certificate renews late by design, so no threshold may exceed 25% of its lifetime.\nfunction sslLevel(valid, days, lifetime) {\n  if (valid === false || (days !== null && days < 0)) return 'invalid';\n  if (days === null) return valid === true ? 'ok' : null;\n  const limit = (d) => (lifetime ? Math.min(d, Math.floor(lifetime * 0.25)) : d);\n  if (days <= limit(sslCriticalDays)) return 'critical';\n  if (days <= limit(sslWarningDays)) return 'warning';\n  if (days <= limit(sslNoticeDays)) return 'notice';\n  return 'ok';\n}\n\n// Last KNOWN value of every field per domain. An inconclusive run must not erase what we knew before.\nconst history = $('Read Audit History').all().map((i) => i.json)\n  .filter((h) => h.Domain && h.AuditedAt)\n  .sort((a, b) => String(a.AuditedAt).localeCompare(String(b.AuditedAt)));\nconst previous = {};\nfor (const h of history) {\n  const p = (previous[String(h.Domain).trim().toLowerCase()] ??= {});\n  const keep = (key, value) => { if (value !== null) p[key] = value; };\n  const dmarc = String(h.DmarcPolicy ?? '').toLowerCase();\n  const spf = String(h.SpfStatus ?? '').toLowerCase();\n  const severity = String(h.Severity ?? '').toLowerCase();\n  keep('dmarc', dmarc in DMARC_RANK ? dmarc : null);\n  keep('spf', ['valid', 'missing', 'permerror'].includes(spf) ? spf : null);\n  keep('lookups', toNumber(h.SpfLookupCount));\n  keep('dkim', toBool(h.DkimFound));\n  keep('mx', toBool(h.HasMx));\n  keep('tlsValid', toBool(h.TlsValid));\n  keep('tlsDays', toNumber(h.TlsDaysRemaining));\n  keep('score', toNumber(h.OverallScore));\n  keep('severity', severity in SEVERITY_RANK ? severity : null);\n  p.open = Object.fromEntries(splitList(h.OpenRegressions).map((pair) => pair.split('=').map((s) => s.trim())));\n  p.handled = splitList(h.HandledChecks);\n}\n\nconst audits = {};\nfor (const { json: a } of $input.all()) {\n  const key = String(a.domain || a.input || '').trim().toLowerCase();\n  if (key) audits[key] = a;\n}\n\nconst results = [];\nconst nowIso = new Date().toISOString();\n\n// Loop over the requested domains, not over the results, so a missing one is reported.\nfor (const domain of batch.domains) {\n  const meta = domainMeta[domain] || { client: 'Unassigned', accountManagerEmail: '', slackChannel: '' };\n  const a = audits[domain];\n  const status = String(a?.status ?? 'no result').toLowerCase();\n  const shared = { Client: meta.client, Domain: domain, Status: status, accountManagerEmail: meta.accountManagerEmail, slackChannel: meta.slackChannel, runId };\n\n  if (!['ok', 'partial', 'nxdomain'].includes(status)) {\n    // The audit failed, which says nothing about the domain: no severity, no history row, no ticket.\n    results.push({ json: { ...shared, audited: false, regressionsList: [], improvementsList: [], ticketChecks: [] } });\n    continue;\n  }\n\n  const prev = previous[domain] || null;\n  const triggers = Array.isArray(a.salesTriggers) ? a.salesTriggers : [];\n  const findings = [];\n  const regressions = [];\n  const improvements = [];\n  const unknownChecks = [];\n  // Below, \"seen\" is what this audit returned. When it is null, the last known value is used instead,\n  // so an inconclusive check neither raises nor clears a problem. History stores only what was seen.\n  const openRegressions = { ...(prev?.open || {}) };\n  const add = (check, level, text) => findings.push({ check, level, text });\n\n  // Remembers the good value until it is back, so a regression does not vanish after one report.\n  function track(check, current, lastKnown, rank) {\n    if (current === null) {\n      unknownChecks.push(check);\n      return null;\n    }\n    const expected = openRegressions[check] ?? (isKnown(lastKnown) ? String(lastKnown) : null);\n    if (expected === null || rank(current) >= rank(expected)) {\n      const recovered = check in openRegressions;\n      delete openRegressions[check];\n      return { state: recovered ? 'recovered' : 'fine' };\n    }\n    const isNew = !(check in openRegressions) || (isKnown(lastKnown) && rank(current) < rank(lastKnown));\n    openRegressions[check] = expected;\n    return { state: isNew ? 'broke' : 'still broken', expected };\n  }\n  const boolRank = (v) => (String(v) === 'true' ? 1 : 0);\n\n  // --- DNS ---\n  const nxdomain = status === 'nxdomain';\n  if (nxdomain) add('DNS', 'critical', 'Domain does not resolve (NXDOMAIN)');\n\n  // --- SSL ---\n  const tlsValid = typeof a.tlsValid === 'boolean' ? a.tlsValid : null;\n  const tlsDays = toNumber(a.tlsDaysRemaining);\n  const sslUnknown = tlsValid === null && tlsDays === null;\n  const lifetime = toNumber(a.tls?.lifetimeDays);\n  const daysNow = sslUnknown ? prev?.tlsDays ?? null : tlsDays;\n  const ssl = nxdomain ? null : sslLevel(sslUnknown ? prev?.tlsValid ?? null : tlsValid, daysNow, lifetime);\n  if (ssl === null) {\n    unknownChecks.push('SSL');\n  } else {\n    if (ssl === 'invalid') add('SSL', 'critical', 'SSL certificate invalid or expired');\n    else if (ssl !== 'ok') add('SSL', ssl === 'critical' ? 'critical' : 'warning', `SSL expires in ${daysNow}d`);\n    const before = prev ? sslLevel(prev.tlsValid ?? null, prev.tlsDays ?? null, lifetime) : null;\n    if (before !== null) {\n      const change = SSL_LEVELS.indexOf(ssl) - SSL_LEVELS.indexOf(before);\n      if (change > 0) regressions.push(ssl === 'invalid' ? 'SSL certificate became invalid or expired' : `SSL entered the ${ssl} window (${daysNow}d left)`);\n      else if (change < 0 && ssl === 'ok') improvements.push('SSL certificate renewed');\n    }\n  }\n\n  // --- DMARC ---\n  const dmarcSeen = a.dmarcPolicy in DMARC_RANK ? a.dmarcPolicy : null;\n  const dmarc = nxdomain ? null : dmarcSeen ?? prev?.dmarc ?? null;\n  const dmarcChange = track('DMARC', dmarc, prev?.dmarc, (v) => DMARC_RANK[v] ?? 0);\n  const wasDmarc = dmarcChange?.expected ? ` (was p=${dmarcChange.expected})` : '';\n  if (dmarc === 'missing') add('DMARC', 'critical', 'DMARC missing' + wasDmarc);\n  else if (dmarc === 'invalid') add('DMARC', 'critical', 'DMARC record invalid' + wasDmarc);\n  else if (dmarc === 'none') add('DMARC', 'warning', 'DMARC is p=none, monitoring only' + wasDmarc);\n  else if (dmarcChange?.expected) add('DMARC', 'warning', `DMARC is p=${dmarc}${wasDmarc}`);\n  if (dmarcChange?.state === 'broke') regressions.push(`DMARC weakened (${prev?.dmarc ?? dmarcChange.expected} -> ${dmarc})`);\n  else if (dmarc !== null && prev?.dmarc && DMARC_RANK[dmarc] > DMARC_RANK[prev.dmarc]) improvements.push(`DMARC strengthened (${prev.dmarc} -> ${dmarc})`);\n\n  // --- SPF (temperror is a passing DNS problem, not a broken record) ---\n  const lookups = toNumber(a.spfLookupCount);\n  const overLimit = triggers.includes('SPF_LOOKUP_LIMIT_EXCEEDED') || (lookups !== null && lookups > 10);\n  const multiple = triggers.includes('SPF_MULTIPLE_RECORDS');\n  let spfSeen = ['valid', 'missing', 'permerror'].includes(a.spfStatus) ? a.spfStatus : null;\n  if (spfSeen !== 'missing' && (overLimit || multiple)) spfSeen = 'permerror';\n  const spf = nxdomain ? null : spfSeen ?? prev?.spf ?? null;\n  const spfChange = track('SPF', spf, prev?.spf, (v) => (v === 'valid' ? 1 : 0));\n  const spfProblem = overLimit ? `SPF exceeds 10 DNS lookups (${lookups ?? '>10'})` : multiple ? 'Multiple SPF records' : spf === 'missing' ? 'SPF record missing' : 'SPF returns PermError';\n  if (spf === 'missing' || spf === 'permerror') add('SPF', 'critical', spfProblem);\n  else if (spf === 'valid' && triggers.includes('SPF_PERMISSIVE_PLUS_ALL')) add('SPF', 'critical', 'SPF allows any sender (+all)');\n  else if (spf === 'valid' && lookups !== null && lookups >= spfLookupWarning) add('SPF', 'warning', `SPF lookups near the limit (${lookups}/10)`);\n  if (spfChange?.state === 'broke') regressions.push(`SPF broke: ${spfProblem}`);\n  else if (spf === 'valid' && prev?.spf && prev.spf !== 'valid') improvements.push('SPF fixed');\n\n  // --- MX (a domain that never had MX may simply not use email) ---\n  const mxSeen = typeof a.hasMx === 'boolean' ? a.hasMx : null;\n  const mx = nxdomain ? null : mxSeen ?? prev?.mx ?? null;\n  const mxChange = track('MX', mx, prev?.mx, boolRank);\n  if (mxChange?.expected) add('MX', 'critical', 'MX records disappeared');\n  if (mxChange?.state === 'broke') regressions.push('MX records disappeared');\n  else if (mxChange?.state === 'recovered') improvements.push('MX records restored');\n\n  // --- DKIM (selectors cannot be listed through DNS, so only a loss is a finding by default) ---\n  const dkimSeen = typeof a.dkimCommonSelectorFound === 'boolean' ? a.dkimCommonSelectorFound : null;\n  const dkim = nxdomain ? null : dkimSeen ?? prev?.dkim ?? null;\n  const dkimChange = track('DKIM', dkim, prev?.dkim, boolRank);\n  if (dkimChange?.expected) add('DKIM', 'warning', 'DKIM selector disappeared, check for a removed or renamed key');\n  else if (requireDkim && dkim === false) add('DKIM', 'warning', 'No common DKIM selector detected');\n  if (dkimChange?.state === 'broke') regressions.push('DKIM selector disappeared');\n  else if (dkim === true && prev?.dkim === false) improvements.push('DKIM selector detected');\n\n  // --- Website and overall score ---\n  if (triggers.includes('DOMAIN_UNREACHABLE_HTTP')) add('HTTP', 'warning', 'Website unreachable over HTTP/HTTPS');\n  const score = toNumber(a.overallScore);\n  if (score !== null && score < minScoreCritical) add('SCORE', 'critical', `Overall score ${score}/100`);\n  else if (score !== null && score < minScoreWarning) add('SCORE', 'warning', `Overall score ${score}/100`);\n\n  findings.sort((x, y) => SEVERITY_RANK[y.level] - SEVERITY_RANK[x.level]);\n  const severity = findings[0]?.level ?? 'ok';\n\n  // Report the severity change only when no specific change already explains it.\n  if (prev?.severity) {\n    const change = SEVERITY_RANK[severity] - SEVERITY_RANK[prev.severity];\n    if (change > 0 && regressions.length === 0) regressions.push(`Severity went from ${prev.severity} to ${severity}: ${findings[0].text}`);\n    if (change < 0 && improvements.length === 0) improvements.push(`Severity went from ${prev.severity} to ${severity}`);\n  }\n\n  // --- Tickets: one per problem, not one per week ---\n  // HandledChecks lists the critical checks that already have a ticket or were known backlog.\n  const critical = [...new Set(findings.filter((f) => f.level === 'critical' && f.check !== 'SCORE').map((f) => f.check))];\n  const handled = (prev?.handled || []).filter((c) => critical.includes(c) || unknownChecks.includes(c) || (nxdomain && c !== 'DNS'));\n  const pending = critical.filter((c) => !handled.includes(c));\n  // First audit: only outages open a ticket. Missing SPF or DMARC is backlog, not an incident.\n  const ticketChecks = !ticketsOn ? [] : prev ? pending : pending.filter((c) => c === 'SSL' || c === 'DNS');\n  const issues = (Array.isArray(a.topIssues) ? a.topIssues : []).slice(0, 3).map((t) => (typeof t === 'string' ? t : t?.message || t?.code || '')).filter(Boolean);\n\n  results.push({\n    json: {\n      ...shared,\n      audited: true,\n      AuditedAt: a.auditedAt || nowIso,\n      Severity: severity,\n      OverallScore: score,\n      ScoreDelta: score !== null && isKnown(prev?.score) ? score - prev.score : null,\n      EmailProvider: a.emailProvider || 'Unknown',\n      DmarcPolicy: dmarcSeen || 'unknown',\n      SpfStatus: spfSeen || 'unknown',\n      SpfLookupCount: lookups,\n      DkimFound: dkimSeen,\n      HasMx: nxdomain ? null : mxSeen,\n      TlsValid: tlsValid,\n      TlsDaysRemaining: tlsDays,\n      Regressions: regressions.join('; '),\n      Improvements: improvements.join('; '),\n      TopIssues: (findings.length > 0 ? findings.map((f) => f.text) : issues).join('; '),\n      OpenRegressions: Object.entries(openRegressions).map(([k, v]) => `${k}=${v}`).join('; '),\n      isFirstAudit: !prev,\n      findingsList: findings.map((f) => f.text),\n      regressionsList: regressions,\n      improvementsList: improvements,\n      ticketChecks,\n      handledChecks: [...handled, ...pending.filter((c) => !ticketChecks.includes(c))],\n    },\n  });\n}\n\nreturn results;"
+      },
+      "id": "a960f237-9890-4ad1-acbe-b399ed4d875f",
+      "name": "Analyze Posture & Regressions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "f803ebb5-41a9-4696-839b-0b3fd5a6f493",
+      "name": "Append Run to History",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3840,
+        1500
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -360,15 +614,257 @@
     },
     {
       "parameters": {
-        "jsCode": "const cfg = $('Config').first().json;\nconst ALERTS = String(cfg.alertTriggers || '')\n  .split(',')\n  .map((s) => s.trim().toUpperCase())\n  .filter(Boolean);\nconst MAX = Math.max(parseInt(cfg.maxDomainsPerSection, 10) || 20, 1);\n\nconst LABELS = {\n  SSL_EXPIRED: 'SSL certificate EXPIRED',\n  SSL_EXPIRING_SOON: 'SSL certificate expiring soon',\n  DMARC_MISSING: 'No DMARC record',\n  DMARC_POLICY_NONE: 'DMARC p=none (no enforcement)',\n  SPF_LOOKUP_LIMIT_EXCEEDED: 'SPF over the 10-DNS-lookup limit (PermError)',\n  SPF_MISSING: 'No SPF record',\n  SPF_MULTIPLE_RECORDS: 'Multiple SPF records (PermError)',\n  SPF_PERMISSIVE_PLUS_ALL: 'SPF allows any sender (+all)',\n  NO_MX_RECORD: 'No MX record',\n  DOMAIN_NXDOMAIN: 'Domain does not resolve (NXDOMAIN)',\n  DOMAIN_UNREACHABLE_HTTP: 'Website unreachable',\n};\n\nconst has = (v) => v !== null && v !== undefined;\n\nfunction describe(r, code) {\n  const parts = [];\n  if (code.startsWith('SSL_') && has(r.tlsDaysRemaining)) {\n    parts.push(r.tlsDaysRemaining < 0\n      ? `expired ${Math.abs(r.tlsDaysRemaining)} days ago`\n      : `${r.tlsDaysRemaining} days left`);\n  }\n  if (code === 'SPF_LOOKUP_LIMIT_EXCEEDED' && has(r.spfLookupCount)) parts.push(`${r.spfLookupCount} lookups`);\n  if (has(r.overallScore)) parts.push(`score ${r.overallScore}/100`);\n  return {\n    text: parts.length ? `${r.domain} (${parts.join(', ')})` : String(r.domain),\n    days: has(r.tlsDaysRemaining) ? r.tlsDaysRemaining : 99999,\n  };\n}\n\nconst groups = {};\nfor (const code of ALERTS) groups[code] = [];\nconst affected = new Set();\nconst failed = [];\nlet audited = 0;\n\nfor (const { json: r } of $input.all()) {\n  if (['ok', 'partial', 'nxdomain'].includes(r.status)) {\n    audited++;\n  } else if (cfg.reportAuditFailures) {\n    failed.push(`${r.domain || r.input} (${r.status})`);\n  }\n  const triggers = Array.isArray(r.salesTriggers) ? r.salesTriggers : [];\n  for (const code of ALERTS) {\n    if (triggers.includes(code)) {\n      groups[code].push(describe(r, code));\n      affected.add(r.domain);\n    }\n  }\n}\n\n// Nothing to report: return no items, so no Slack or email message is sent.\nif (affected.size === 0 && failed.length === 0) return [];\n\nfor (const code of ALERTS) {\n  if (code.startsWith('SSL_')) groups[code].sort((a, b) => a.days - b.days);\n}\n\nlet runId = '';\ntry {\n  runId = $('Run Finished?').first().json?.data?.id || '';\n} catch (e) {\n  runId = '';\n}\n\nconst date = new Date().toISOString().slice(0, 10);\nconst slack = [\n  `:rotating_light: *Weekly SSL, DMARC & SPF Domain Monitor* | ${date}`,\n  `*${affected.size}* of ${audited} audited client domains need attention.`,\n];\nconst email = [\n  `Weekly SSL, DMARC & SPF Domain Monitor | ${date}`,\n  `${affected.size} of ${audited} audited client domains need attention.`,\n];\n\nfor (const code of ALERTS) {\n  const list = groups[code];\n  if (list.length === 0) continue;\n  const label = LABELS[code] || code;\n  const shown = list.slice(0, MAX);\n  const more = list.length - shown.length;\n  slack.push('', `*${label}* (${list.length})`, ...shown.map((x) => `• ${x.text}`));\n  email.push('', `${label} (${list.length})`, ...shown.map((x) => `- ${x.text}`));\n  if (more > 0) {\n    slack.push(`_…and ${more} more_`);\n    email.push(`...and ${more} more`);\n  }\n}\n\nif (failed.length > 0) {\n  const shown = failed.slice(0, MAX);\n  slack.push('', `*Could not be audited* (${failed.length})`, ...shown.map((x) => `• ${x}`));\n  email.push('', `Could not be audited (${failed.length})`, ...shown.map((x) => `- ${x}`));\n}\n\nif (runId) {\n  slack.push('', `Run log: https://console.apify.com/actors/runs/${runId}`);\n  email.push('', `Run log: https://console.apify.com/actors/runs/${runId}`);\n}\n\nconst extra = failed.length > 0 ? `, ${failed.length} not audited` : '';\nreturn [{\n  json: {\n    alertCount: affected.size,\n    auditedCount: audited,\n    failedCount: failed.length,\n    slackText: slack.join('\\n'),\n    emailSubject: `[Domain Monitor] ${affected.size} client domain(s) need attention${extra} | ${date}`,\n    emailText: email.join('\\n'),\n  },\n}];"
+        "jsCode": "function escHtml(s) {\n  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nconst sl = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst allRows = $input.all().map((i) => i.json);\nconst rows = allRows.filter((r) => r.audited);\nconst notAudited = allRows.filter((r) => !r.audited);\n\nconst cfg = $('Config').first().json;\nconst batch = $('Prepare Audit Batch').first().json;\nconst runId = allRows[0]?.runId || '';\nconst mspName = cfg.mspName || 'MSP';\nconst runUrl = runId ? 'https://console.apify.com/actors/runs/' + runId : 'https://apify.com/frax-tools/sendervitals';\n\nconst sevOrder = { critical: 0, warning: 1, ok: 2 };\nconst criticalCount = rows.filter((r) => r.Severity === 'critical').length;\nconst warningCount = rows.filter((r) => r.Severity === 'warning').length;\nconst okCount = rows.filter((r) => r.Severity === 'ok').length;\nconst totalRegressions = rows.reduce((acc, r) => acc + (r.regressionsList?.length || 0), 0);\nconst totalImprovements = rows.reduce((acc, r) => acc + (r.improvementsList?.length || 0), 0);\nconst firstAuditCount = rows.filter((r) => r.isFirstAudit).length;\n\nconst byClient = new Map();\nfor (const r of rows) {\n  const c = r.Client || 'Unassigned';\n  if (!byClient.has(c)) byClient.set(c, []);\n  byClient.get(c).push(r);\n}\n\nconst clientSummaries = [...byClient.entries()].map(([client, list]) => {\n  const crit = list.filter((x) => x.Severity === 'critical').length;\n  const warn = list.filter((x) => x.Severity === 'warning').length;\n  const ok = list.filter((x) => x.Severity === 'ok').length;\n  const regs = list.reduce((a, x) => a + (x.regressionsList?.length || 0), 0);\n  const imps = list.reduce((a, x) => a + (x.improvementsList?.length || 0), 0);\n  const worst = crit > 0 ? 'critical' : (warn > 0 ? 'warning' : 'ok');\n  return { client, total: list.length, crit, warn, ok, regs, imps, worst, list };\n}).sort((a, b) => (sevOrder[a.worst] - sevOrder[b.worst]) || (b.regs - a.regs) || a.client.localeCompare(b.client));\n\nconst headerIcon = notAudited.length > 0 || criticalCount > 0 ? ':rotating_light:' : (warningCount > 0 ? ':warning:' : ':white_check_mark:');\nconst slackLines = [\n  headerIcon + ' *' + sl(mspName) + ': client domain summary*' + (batch.clientFilter ? ' (' + sl(batch.clientFilter) + ' only)' : ''),\n  '*' + rows.length + ' domains* across *' + clientSummaries.length + ' clients* — ' +\n    '*' + criticalCount + ' critical*, *' + warningCount + ' warning*, *' + okCount + ' healthy*',\n  'Changes vs. last run: *' + totalRegressions + ' regressions*, *' + totalImprovements + ' improvements*' +\n    (rows.length > 0 && firstAuditCount === rows.length ? ' _(baseline run — no prior history)_' : ''),\n  '',\n  '*Client Health Breakdown:*',\n];\n\nfor (const cs of clientSummaries.slice(0, 40)) {\n  const badge = cs.worst === 'critical' ? ':red_circle:' : (cs.worst === 'warning' ? ':large_yellow_circle:' : ':large_green_circle:');\n  const regNote = cs.regs > 0 ? ' | *' + cs.regs + ' regression(s)*' : '';\n  const impNote = cs.imps > 0 ? ' | +' + cs.imps + ' improved' : '';\n  slackLines.push(badge + ' *' + sl(cs.client) + '* (' + cs.total + ' domains): ' + cs.crit + ' crit, ' + cs.warn + ' warn, ' + cs.ok + ' ok' + regNote + impNote);\n}\n\nif (clientSummaries.length > 40) slackLines.push('_+' + (clientSummaries.length - 40) + ' more clients_');\n\nconst regRows = rows.filter((r) => (r.regressionsList?.length || 0) > 0);\nif (regRows.length > 0) {\n  slackLines.push('', '*Regressions Detected:*');\n  for (const r of regRows.slice(0, 15)) {\n    slackLines.push('• *' + r.Domain + '* (' + sl(r.Client) + '): ' + sl(r.regressionsList.join('; ')));\n  }\n  if (regRows.length > 15) slackLines.push('• _+' + (regRows.length - 15) + ' more regressions in History sheet_');\n}\n\nconst critRows = rows.filter((r) => r.Severity === 'critical');\nif (critRows.length > 0) {\n  slackLines.push('', '*Critical Domains Requiring Immediate Action:*');\n  for (const r of critRows.slice(0, 15)) {\n    slackLines.push('• ' + '`' + r.Domain + '`' + ' (' + sl(r.Client) + '): ' + sl(r.TopIssues));\n  }\n  if (critRows.length > 15) slackLines.push('• _+' + (critRows.length - 15) + ' more critical domains_');\n}\n\nif (notAudited.length > 0) {\n  slackLines.push('', ':warning: *Not audited, last known state kept* (' + notAudited.length + ')');\n  for (const r of notAudited.slice(0, 15)) slackLines.push('• ' + '`' + r.Domain + '`' + ' (' + sl(r.Client) + '): ' + sl(r.Status));\n  if (notAudited.length > 15) slackLines.push('• _+' + (notAudited.length - 15) + ' more_');\n}\nif (batch.truncatedCount > 0) {\n  slackLines.push('', ':warning: *' + batch.truncatedCount + ' domain(s) were left out* by `maxDomainsPerRun` (' + cfg.maxDomainsPerRun + ').');\n}\nif ((batch.conflicts || []).length > 0) {\n  slackLines.push('', ':information_source: Listed under two clients, first one kept: ' + sl(batch.conflicts.slice(0, 10).join(', ')));\n}\nif (batch.skippedInvalidCount > 0) {\n  slackLines.push('', ':information_source: Skipped *' + batch.skippedInvalidCount + '* invalid sheet row(s): ' + sl((batch.skippedInvalidSamples || []).join(', ')));\n}\n\nslackLines.push('', 'Full Apify run: ' + runUrl);\n\nconst sortedRows = [...rows].sort((a, b) => (sevOrder[a.Severity] - sevOrder[b.Severity]) || a.Client.localeCompare(b.Client) || a.Domain.localeCompare(b.Domain));\nconst badgeStyle = (sev) => sev === 'critical'\n  ? 'background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:10px;font-weight:600;'\n  : sev === 'warning'\n    ? 'background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:600;'\n    : 'background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-weight:600;';\n\nconst tableRowsHtml = sortedRows.map((r) => {\n  const sslCell = r.TlsValid === false ? 'INVALID' : (r.TlsDaysRemaining !== null ? r.TlsDaysRemaining + 'd' : 'n/a');\n  const spfCell = r.SpfStatus + (r.SpfLookupCount !== null ? ' (' + r.SpfLookupCount + '/10)' : '');\n  const deltaStr = r.ScoreDelta !== null ? (r.ScoreDelta > 0 ? ' (+' + r.ScoreDelta + ')' : (r.ScoreDelta < 0 ? ' (' + r.ScoreDelta + ')' : '')) : '';\n  const changes = [\n    ...(r.regressionsList || []).map((x) => '<span style=\"color:#991b1b;\">&#9660; ' + escHtml(x) + '</span>'),\n    ...(r.improvementsList || []).map((x) => '<span style=\"color:#166534;\">&#9650; ' + escHtml(x) + '</span>'),\n  ].join('<br>') || (r.isFirstAudit ? '<span style=\"color:#6b7280;\">Baseline</span>' : '—');\n  return '<tr>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(r.Client) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;font-family:monospace;\">' + escHtml(r.Domain) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\"><span style=\"' + badgeStyle(r.Severity) + '\">' + escHtml(r.Severity.toUpperCase()) + '</span></td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + (r.OverallScore ?? 'n/a') + escHtml(deltaStr) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(sslCell) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(r.DmarcPolicy) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(spfCell) + '</td>' +\n    '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;font-size:12px;\">' + changes + '</td>' +\n    '</tr>';\n}).join('');\n\nconst mspEmailHtml = '<!DOCTYPE html><html><body style=\"font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;margin:0;padding:20px;background:#f9fafb;\">' +\n  '<div style=\"max-width:900px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:24px;\">' +\n  '<h2 style=\"margin-top:0;\">' + escHtml(mspName) + ': client domain summary</h2>' +\n  '<p style=\"color:#4b5563;\">Audited <strong>' + rows.length + '</strong> domains across <strong>' + clientSummaries.length + '</strong> clients. ' +\n  '<strong style=\"color:#991b1b;\">' + criticalCount + ' critical</strong> &middot; ' +\n  '<strong style=\"color:#92400e;\">' + warningCount + ' warning</strong> &middot; ' +\n  '<strong style=\"color:#166534;\">' + okCount + ' healthy</strong> &middot; ' +\n  '<strong>' + totalRegressions + '</strong> regression(s) &middot; <strong>' + totalImprovements + '</strong> improvement(s).</p>' +\n  '<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-top:16px;\">' +\n  '<thead><tr style=\"background:#f3f4f6;text-align:left;\">' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Client</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Domain</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Severity</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Score</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">SSL</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">DMARC</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">SPF</th>' +\n  '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Changes vs. Last Run</th>' +\n  '</tr></thead><tbody>' + tableRowsHtml + '</tbody></table>' +\n  '<p style=\"margin-top:20px;font-size:12px;color:#6b7280;\">' + (notAudited.length ? 'Not audited: ' + escHtml(notAudited.map((r) => r.Domain).slice(0, 30).join(', ')) + '. ' : '') + '<a href=\"' + escHtml(runUrl) + '\">View Apify Run</a></p>' +\n  '</div></body></html>';\n\nconst mspEmailSubject = '[' + mspName + '] ' + criticalCount + ' Critical, ' + warningCount + ' Warning, ' + totalRegressions + ' Regressions (' + rows.length + ' domains' + (notAudited.length ? ', ' + notAudited.length + ' not audited' : '') + ')';\n\nreturn [{\n  json: {\n    mspSummaryEmail: cfg.mspSummaryEmail || 'ops@example.com',\n    criticalCount,\n    warningCount,\n    okCount,\n    totalRegressions,\n    totalImprovements,\n    slackText: slackLines.join('\\n').slice(0, 38000),\n    emailSubject: mspEmailSubject,\n    emailHtml: mspEmailHtml,\n  },\n}];"
       },
-      "id": "c2abf8ab-6b15-56de-8115-7ed26c74465a",
-      "name": "Build Alert Digest",
+      "id": "1ac9d9fd-b622-4473-9121-2af891bf4ce5",
+      "name": "Build MSP Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2320,
+        3400,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.mspSlackChannel }}"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "021046c4-e5d4-4f60-9190-86e1313709bc",
+      "name": "Send MSP Slack Summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3720,
+        180
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $json.mspSummaryEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.emailHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5302c786-dd9e-4e9f-b183-fa689394df8c",
+      "name": "Send MSP Email Digest",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3720,
+        340
+      ],
+      "disabled": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "function escHtml(s) {\n  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}\n\nconst cfg = $('Config').first().json;\nif (cfg.enableClientNotifications === false) return [];\n\nconst sl = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n\nconst mspName = cfg.mspName || 'MSP';\nconst onlyChanges = cfg.clientReportMode !== 'issues';\nconst rows = $input.all().map((i) => i.json).filter((r) => r.audited);\nif (rows.length === 0) return [];\n\nconst sevOrder = { critical: 0, warning: 1, ok: 2 };\nconst byClient = new Map();\nfor (const r of rows) {\n  const c = r.Client || 'Unassigned';\n  if (!byClient.has(c)) byClient.set(c, []);\n  byClient.get(c).push(r);\n}\n\nconst outputs = [];\nfor (const [client, list] of byClient.entries()) {\n  const crit = list.filter((x) => x.Severity === 'critical').length;\n  const warn = list.filter((x) => x.Severity === 'warning').length;\n  const ok = list.filter((x) => x.Severity === 'ok').length;\n  const regs = list.flatMap((x) => (x.regressionsList || []).map((msg) => x.Domain + ': ' + msg));\n  const imps = list.flatMap((x) => (x.improvementsList || []).map((msg) => x.Domain + ': ' + msg));\n  const clientSeverity = crit > 0 ? 'critical' : (warn > 0 ? 'warning' : 'ok');\n\n  // 'changes': first audit with problems, regressions and improvements. 'issues': also every run with open problems.\n  const changed = regs.length > 0 || imps.length > 0;\n  const newProblems = list.some((x) => x.isFirstAudit && x.Severity !== 'ok');\n  if (!changed && !newProblems && (onlyChanges || clientSeverity === 'ok')) continue;\n\n  const slackChannel = (list.find((x) => x.slackChannel)?.slackChannel || '').trim();\n  const accountManagerEmail = (list.find((x) => x.accountManagerEmail)?.accountManagerEmail || '').trim();\n  const runId = list[0].runId || '';\n  const runUrl = runId ? 'https://console.apify.com/actors/runs/' + runId : 'https://apify.com/frax-tools/sendervitals';\n\n  const icon = clientSeverity === 'critical' ? ':rotating_light:' : (clientSeverity === 'warning' ? ':warning:' : ':white_check_mark:');\n  const slackLines = [\n    icon + ' *Domain security report: ' + sl(client) + '*',\n    '*' + list.length + ' domains:* ' + crit + ' critical, ' + warn + ' warning, ' + ok + ' healthy',\n  ];\n  if (regs.length > 0) {\n    slackLines.push('', '*Regressions since last audit:*');\n    for (const r of regs.slice(0, 10)) slackLines.push('• ' + sl(r));\n  }\n  if (imps.length > 0) {\n    slackLines.push('', '*Improvements:*');\n    for (const imp of imps.slice(0, 10)) slackLines.push('• ' + sl(imp));\n  }\n  const sorted = [...list].sort((a, b) => (sevOrder[a.Severity] - sevOrder[b.Severity]) || a.Domain.localeCompare(b.Domain));\n  const issueDomains = sorted.filter((x) => x.Severity !== 'ok');\n  if (issueDomains.length > 0) {\n    slackLines.push('', '*Domains needing attention:*');\n    for (const d of issueDomains.slice(0, 20)) {\n      slackLines.push('• ' + '`' + d.Domain + '`' + ' [' + d.Severity.toUpperCase() + '] ' + sl(d.TopIssues));\n    }\n    if (issueDomains.length > 20) slackLines.push('• _+' + (issueDomains.length - 20) + ' more_');\n  }\n  slackLines.push('', 'Audit run: ' + runUrl);\n\n  const badgeStyle = (sev) => sev === 'critical'\n    ? 'background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:10px;font-weight:600;'\n    : sev === 'warning'\n      ? 'background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:10px;font-weight:600;'\n      : 'background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-weight:600;';\n\n  const rowsHtml = sorted.map((r) => {\n    const ssl = r.TlsValid === false ? 'INVALID' : (r.TlsDaysRemaining !== null ? r.TlsDaysRemaining + 'd' : 'n/a');\n    const spf = r.SpfStatus + (r.SpfLookupCount !== null ? ' (' + r.SpfLookupCount + '/10)' : '');\n    const dkim = r.DkimFound === true ? 'Detected' : (r.DkimFound === false ? 'Not found' : 'n/a');\n    return '<tr>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;font-family:monospace;\">' + escHtml(r.Domain) + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\"><span style=\"' + badgeStyle(r.Severity) + '\">' + escHtml(r.Severity.toUpperCase()) + '</span></td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + (r.OverallScore ?? 'n/a') + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(ssl) + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(r.DmarcPolicy) + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(spf) + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;\">' + escHtml(dkim) + '</td>' +\n      '<td style=\"padding:8px;border-bottom:1px solid #e5e7eb;font-size:12px;\">' + escHtml(r.TopIssues || 'Healthy') + '</td>' +\n      '</tr>';\n  }).join('');\n\n  const emailHtml = '<!DOCTYPE html><html><body style=\"font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;margin:0;padding:20px;background:#f9fafb;\">' +\n    '<div style=\"max-width:860px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;padding:24px;\">' +\n    '<h2 style=\"margin-top:0;\">Domain security report: ' + escHtml(client) + '</h2>' +\n    '<p style=\"color:#4b5563;\"><strong>' + crit + '</strong> critical &middot; <strong>' + warn + '</strong> warning &middot; <strong>' + ok + '</strong> healthy &middot; <strong>' + regs.length + '</strong> regression(s) &middot; <strong>' + imps.length + '</strong> improvement(s).</p>' +\n    '<table style=\"width:100%;border-collapse:collapse;font-size:13px;margin-top:16px;\">' +\n    '<thead><tr style=\"background:#f3f4f6;text-align:left;\">' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Domain</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Status</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Score</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">SSL</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">DMARC</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">SPF</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">DKIM</th>' +\n    '<th style=\"padding:8px;border-bottom:2px solid #d1d5db;\">Findings</th>' +\n    '</tr></thead><tbody>' + rowsHtml + '</tbody></table>' +\n    '<p style=\"margin-top:20px;font-size:12px;color:#6b7280;\">Sent by ' + escHtml(mspName) + '.</p>' +\n    '</div></body></html>';\n\n  outputs.push({\n    json: {\n      client,\n      clientSeverity,\n      slackChannel,\n      accountManagerEmail,\n      criticalCount: crit,\n      warningCount: warn,\n      regressionCount: regs.length,\n      improvementCount: imps.length,\n      slackText: slackLines.join('\\n'),\n      emailSubject: '[' + clientSeverity.toUpperCase() + '] Domain security report: ' + client + ' (' + crit + ' crit, ' + warn + ' warn)',\n      emailHtml,\n    },\n  });\n}\n\nreturn outputs;"
+      },
+      "id": "e8693bc6-c21a-440c-92c9-c551f5d18ff5",
+      "name": "Build Per-Client Reports",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0ceb377-9639-4611-adf8-c056afe1eb8c",
+              "leftValue": "={{ $json.slackChannel }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ef691ff7-41f3-4fa1-8413-23e5b7d66081",
+      "name": "Has Client Slack?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3720,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "de5da965-e703-4a22-b6ed-5ceb061d2fbb",
+      "name": "Send Client Slack Report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4020,
         540
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ae38e3ce-566e-40cf-ba16-a1e550c8fe5d",
+              "leftValue": "={{ $json.accountManagerEmail }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7e92b889-2ce9-4fbd-b5d9-0a7419c3b91e",
+      "name": "Has Client Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3720,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $json.accountManagerEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.emailHtml }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b07024c5-f855-4bb4-a8da-7e07a50e5c86",
+      "name": "Send Client HTML Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        4020,
+        720
+      ],
+      "disabled": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nif (cfg.enableTicketCreation !== true) return [];\n\n// Only problems without a ticket yet. The list comes from HandledChecks in the History tab.\nconst critRows = $input.all().map((i) => i.json).filter((r) => r.ticketChecks.length > 0);\nif (critRows.length === 0) return [];\n\nconst byClient = new Map();\nfor (const r of critRows) {\n  const c = r.Client || 'Unassigned';\n  if (!byClient.has(c)) byClient.set(c, []);\n  byClient.get(c).push(r);\n}\n\nconst tickets = [];\nfor (const [client, list] of byClient.entries()) {\n  const runId = list[0].runId || '';\n  const runUrl = runId ? 'https://console.apify.com/actors/runs/' + runId : 'https://apify.com/frax-tools/sendervitals';\n  const affectedDomains = list.map((x) => x.Domain);\n  const regressions = list.flatMap((x) => (x.regressionsList || []).map((m) => x.Domain + ': ' + m));\n  const detailLines = list.map((x) =>\n    '- ' + x.Domain + ' (Score: ' + (x.OverallScore ?? 'n/a') + ', SSL: ' +\n    (x.TlsValid === false ? 'INVALID' : (x.TlsDaysRemaining !== null ? x.TlsDaysRemaining + 'd' : 'n/a')) +\n    ', DMARC: ' + x.DmarcPolicy + ', SPF: ' + x.SpfStatus + '): ' + x.TopIssues\n  );\n\n  // Stable keys, so the helpdesk can reject duplicates too\n  const ticketKeys = list.flatMap((x) => x.ticketChecks.map((c) => x.Domain + '|' + c));\n\n  tickets.push({\n    json: {\n      ticketKeys,\n      source: 'sendervitals-n8n-watchdog',\n      client,\n      priority: 'high',\n      title: '[Critical] ' + client + ': ' + ticketKeys.map((k) => k.replace('|', ' ')).slice(0, 5).join(', ') + (ticketKeys.length > 5 ? ' and ' + (ticketKeys.length - 5) + ' more' : ''),\n      description: 'The domain audit found critical SSL/email-auth issues for ' + client + ':\\n\\n' +\n        detailLines.join('\\n') +\n        (regressions.length > 0 ? '\\n\\nRegressions since last run:\\n- ' + regressions.join('\\n- ') : '') +\n        '\\n\\nApify run: ' + runUrl,\n      affectedDomains,\n      regressions,\n      accountManagerEmail: list.find((x) => x.accountManagerEmail)?.accountManagerEmail || '',\n      auditedAt: list[0].AuditedAt,\n      runUrl,\n    },\n  });\n}\n\nreturn tickets;"
+      },
+      "id": "0bac1653-ca4e-4d8a-ae67-42ea25330462",
+      "name": "Build Critical Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.psaWebhookUrl }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ca638409-f86a-4c1e-8e38-9b5596f30179",
+      "name": "Create PSA Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        1100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {},
+      "id": "c4caceb3-94fe-486c-9661-26fca50fd8c9",
+      "name": "On Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first()?.json || {};\nconst details = err.execution || err.trigger || {};\nconst lines = [\n  ':x: *Workflow error: ' + (err.workflow?.name || 'Domain watchdog') + '*',\n  '• *Failed node:* ' + (err.execution?.lastNodeExecuted || 'trigger'),\n  '• *Error:* ' + (details.error?.message || 'Unknown workflow error'),\n];\nif (details.url) lines.push('• *Execution log:* ' + details.url);\n\nreturn [{ json: { slackText: lines.join('\\n') } }];"
+      },
+      "id": "9db3628d-1d43-4391-83d7-b84889f4e3e6",
+      "name": "Format Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        1100
       ]
     },
     {
@@ -385,41 +881,192 @@
           "includeLinkToWorkflow": false
         }
       },
-      "id": "7b1f36da-9c4f-564e-8c57-c98944123c62",
-      "name": "Send Slack Digest",
+      "id": "c1cf7c14-983e-4e2e-9933-f6e3bd48eefa",
+      "name": "Send Error Alert to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.3,
       "position": [
-        2820,
-        480
+        740,
+        1100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs after the ticket branch, so a check is marked as handled only if the helpdesk accepted its ticket.\n// A failed ticket stays pending and is retried on the next run.\nconst accepted = new Set();\ntry {\n  const tickets = $('Build Critical Tickets').all();\n  for (const item of $('Create PSA Ticket').all()) {\n    const source = [item.pairedItem].flat()[0];\n    const index = typeof source === 'number' ? source : source?.item;\n    for (const key of tickets[index]?.json.ticketKeys ?? []) accepted.add(key);\n  }\n} catch (e) {\n  // No ticket was created in this run.\n}\n\nconst COLUMNS = ['AuditedAt', 'Client', 'Domain', 'Status', 'Severity', 'OverallScore', 'ScoreDelta', 'EmailProvider', 'DmarcPolicy', 'SpfStatus', 'SpfLookupCount', 'DkimFound', 'HasMx', 'TlsValid', 'TlsDaysRemaining', 'Regressions', 'Improvements', 'TopIssues', 'OpenRegressions', 'HandledChecks'];\n\nreturn $input.all()\n  .filter(({ json }) => json.audited)\n  .map(({ json }) => {\n    const handled = [...json.handledChecks, ...json.ticketChecks.filter((c) => accepted.has(`${json.Domain}|${c}`))];\n    const row = { ...json, HandledChecks: handled.join('; ') };\n    return { json: Object.fromEntries(COLUMNS.map((c) => [c, row[c] ?? ''])) };\n  });"
+      },
+      "id": "b7a3db48-35a9-56e9-a3e1-ea37d8491866",
+      "name": "Prepare History Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3440,
+        1500
       ]
     },
     {
       "parameters": {
-        "fromEmail": "",
-        "toEmail": "",
-        "subject": "={{ $json.emailSubject }}",
-        "emailFormat": "text",
-        "text": "={{ $json.emailText }}",
-        "options": {
-          "appendAttribution": false
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.mspSlackChannel }}"
+        },
+        "text": "=:warning: {{ $input.all().length }} client report(s) could not be delivered: {{ $input.all().map((i) => i.json.client).slice(0, 20).join(', ') }}. Check SlackChannel (is the bot in the channel?) and AccountManagerEmail in the Clients tab.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
         }
       },
-      "id": "204a0cbd-0212-5d86-9ea9-b7aa06f8a937",
-      "name": "Send Email Digest",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "id": "fe80dfaf-5fc6-524e-a751-d600d3fa41b7",
+      "name": "Report Undelivered Reports",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
       "position": [
-        2820,
-        700
+        4300,
+        620
       ],
-      "disabled": true,
-      "notesInFlow": true,
-      "notes": "Enable, add your SMTP credential and replace both example.com addresses."
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Config').first().json.mspSlackChannel }}"
+        },
+        "text": "=:warning: {{ $input.all().length }} ticket(s) could not be created: {{ $input.all().map((i) => i.json.client).slice(0, 20).join(', ') }}. They will be retried on the next run. Check psaWebhookUrl in Config.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "1e4bc181-de8e-5bbd-980d-9f5c2b3865c9",
+      "name": "Report Failed Tickets",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4180,
+        1130
+      ],
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## 6. Save the history\nRuns last. Failed tickets stay pending and are retried on the next run.",
+        "height": 360,
+        "width": 1160,
+        "color": 7
+      },
+      "id": "94429a24-7eee-5c2b-a072-388230cd84cb",
+      "name": "Sticky Step 7",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        1360
+      ]
     }
   ],
-  "pinData": {},
   "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On-Demand Audit Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Read Client Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Client Domains": {
+      "main": [
+        [
+          {
+            "node": "Read Audit History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Audit History": {
+      "main": [
+        [
+          {
+            "node": "Prepare Audit Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Audit Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Domains?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Domains?": {
+      "main": [
+        [
+          {
+            "node": "Start SenderVitals Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Domains to Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
     "Start SenderVitals Run": {
       "main": [
         [
@@ -478,82 +1125,173 @@
         ]
       ]
     },
-    "Every Monday 08:00": {
-      "main": [
-        [
-          {
-            "node": "Config",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Run Manually": {
-      "main": [
-        [
-          {
-            "node": "Config",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Config": {
-      "main": [
-        [
-          {
-            "node": "Read Client Domains",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read Client Domains": {
-      "main": [
-        [
-          {
-            "node": "Build Client Domain List",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build Client Domain List": {
-      "main": [
-        [
-          {
-            "node": "Start SenderVitals Run",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Get Audit Results": {
       "main": [
         [
           {
-            "node": "Build Alert Digest",
+            "node": "Analyze Posture & Regressions",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Build Alert Digest": {
+    "Analyze Posture & Regressions": {
       "main": [
         [
           {
-            "node": "Send Slack Digest",
+            "node": "Build MSP Summary",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Send Email Digest",
+            "node": "Build Per-Client Reports",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Critical Tickets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare History Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build MSP Summary": {
+      "main": [
+        [
+          {
+            "node": "Send MSP Slack Summary",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send MSP Email Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Per-Client Reports": {
+      "main": [
+        [
+          {
+            "node": "Has Client Slack?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Has Client Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Client Slack?": {
+      "main": [
+        [
+          {
+            "node": "Send Client Slack Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Has Client Email?": {
+      "main": [
+        [
+          {
+            "node": "Send Client HTML Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Critical Tickets": {
+      "main": [
+        [
+          {
+            "node": "Create PSA Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Format Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare History Rows": {
+      "main": [
+        [
+          {
+            "node": "Append Run to History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Client Slack Report": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Report Undelivered Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Client HTML Email": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Report Undelivered Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create PSA Ticket": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Report Failed Tickets",
             "type": "main",
             "index": 0
           }
@@ -564,6 +1302,9 @@
   "active": false,
   "settings": {
     "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
   },
   "tags": []
 }
